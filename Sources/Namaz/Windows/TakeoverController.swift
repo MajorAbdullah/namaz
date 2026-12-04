@@ -7,11 +7,19 @@ import SwiftUI
 /// prayer is marked as prayed, when its time runs out, or when Namaz is quit.
 @MainActor
 final class TakeoverController {
+    /// While Namaz has the keyboard, these have macOS itself shut the ways round the cover:
+    /// ⌘Tab, Mission Control and switching Spaces, Hide, the Dock and the menu bar.
+    static let lockdown: NSApplication.PresentationOptions = [
+        .hideDock, .hideMenuBar, .disableProcessSwitching, .disableHideApplication,
+    ]
+
     private let model: AppModel
     private var panels: [CoverPanel] = []
     private let quitHotKey = QuitHotKey()
     private var observers = Set<AnyCancellable>()
     private var isCovering = false
+    /// Watches for anything moving the cover aside, only while it is up.
+    private var watch: AnyCancellable?
     /// The app the user was in when the cover took the keyboard, to give it back to afterwards.
     private var previouslyActive: NSRunningApplication?
 
@@ -38,6 +46,8 @@ final class TakeoverController {
     private func update() {
         quitHotKey.isHeld = isCovering
         guard isCovering else {
+            watch = nil
+            NSApp.presentationOptions = []
             // No fade: the view empties as soon as the warning goes, so there is nothing left to
             // fade, and a panel that lingers would keep swallowing clicks and keys.
             panels.forEach { $0.orderOut(nil) }
@@ -62,14 +72,40 @@ final class TakeoverController {
                 panel.animator().alphaValue = 1
             }
         }
-        // Take the keyboard if the system lets us, so typing does not carry on unseen in the
-        // app underneath. Nothing depends on this succeeding.
+        takeKeyboard()
+        if watch == nil { watch = watchForEscapes() }
+    }
+
+    /// Take the keyboard if the system lets us, so typing does not carry on unseen in the app
+    /// underneath, and lock the rest down. The cover stays up whether or not this succeeds.
+    private func takeKeyboard() {
         if previouslyActive == nil, let front = NSWorkspace.shared.frontmostApplication,
            front != NSRunningApplication.current {
             previouslyActive = front
         }
-        panels.first?.makeKey()
-        NSApp.activate()
+        // A cover on another screen that the user has clicked keeps the keyboard.
+        if !panels.contains(where: \.isKeyWindow) { panels.first?.makeKey() }
+        if !NSApp.isActive { NSApp.activate() }
+        if NSApp.presentationOptions != Self.lockdown { NSApp.presentationOptions = Self.lockdown }
+    }
+
+    /// Changing Space, switching app or waking the display can each leave the cover behind or
+    /// under something. It is put back at every such sign, and once a second for any that gives
+    /// none.
+    private func watchForEscapes() -> AnyCancellable {
+        let workspace = NSWorkspace.shared.notificationCenter
+        return Publishers.MergeMany(
+            workspace.publisher(for: NSWorkspace.activeSpaceDidChangeNotification).map { _ in () }.eraseToAnyPublisher(),
+            workspace.publisher(for: NSWorkspace.didActivateApplicationNotification).map { _ in () }.eraseToAnyPublisher(),
+            workspace.publisher(for: NSWorkspace.screensDidWakeNotification).map { _ in () }.eraseToAnyPublisher(),
+            Timer.publish(every: 1, on: .main, in: .common).autoconnect().map { _ in () }.eraseToAnyPublisher()
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] in
+            guard let self, self.isCovering else { return }
+            self.panels.prefix(NSScreen.screens.count).forEach { $0.orderFrontRegardless() }
+            self.takeKeyboard()
+        }
     }
 
     /// Namaz has no window of its own to keep the keyboard in, so without this the user's app
