@@ -209,6 +209,26 @@ import Testing
         panel.sendEvent(try mouseEvent(.leftMouseUp, at: centre, in: panel))
     }
 
+    /// The cover is put back on top every second, which must not cut a hold short.
+    @Test func puttingTheCoverBackOnTopDoesNotInterruptAHold() async throws {
+        let recorder = Recorder()
+        let (panel, centre) = try await presentHoldButton(recorder)
+        defer { panel.close() }
+
+        panel.sendEvent(try mouseEvent(.leftMouseDown, at: centre, in: panel))
+        try await Task.sleep(for: .milliseconds(150))
+        panel.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(1150))
+        #expect(recorder.prayed)
+        panel.sendEvent(try mouseEvent(.leftMouseUp, at: centre, in: panel))
+    }
+
+    @Test func hidingTheAppCannotHideTheCover() {
+        let panel = CoverPanel()
+        #expect(!panel.canHide)
+        #expect(panel.collectionBehavior.contains(.canJoinAllApplications), "Stage Manager")
+    }
+
     @Test func theCoverTakesTheKeyboardAndSitsAboveEverything() {
         let panel = CoverPanel()
         #expect(panel.canBecomeKey)

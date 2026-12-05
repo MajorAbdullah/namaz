@@ -2,6 +2,18 @@
 
 What changed in each version of Namaz, newest first.
 
+## 1.4.1 (5 December 2026)
+
+- **The screen cover stays up (Mac).** The cover could disappear, for example when the app was
+  hidden with another app's Hide Others, and then not come back. It can no longer be hidden, it
+  appears on every Stage Manager stage, and it is put back on top when you change Space or app,
+  and once a second.
+- **Locked down while the cover is up (Mac).** Namaz comes to the front, and app switching
+  (Command-Tab), Hide, the Dock, the menu bar and, on macOS 27, hot corners are turned off. The
+  ways out are holding **Prayed**, and **Command-Q**; the cover also goes when the prayer's time
+  ends.
+- **Windows and Linux.** There are no code changes; they are rebuilt under the new version number.
+
 ## 1.4.0 (23 October 2026)
 
 - **Namaz for Linux.** The same app now runs on Linux, from the system tray: the prayer times, the

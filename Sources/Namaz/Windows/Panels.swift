@@ -39,7 +39,13 @@ final class CoverPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         level = .screenSaver
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+        // Every Space and full-screen app, and with `canJoinAllApplications` every Stage
+        // Manager stage too.
+        collectionBehavior = [
+            .canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .ignoresCycle, .stationary,
+        ]
+        // Otherwise hiding Namaz, as another app's Hide Others does, takes the cover with it.
+        canHide = false
     }
 
     override var canBecomeKey: Bool { true }
