@@ -73,7 +73,7 @@ a { color: inherit; }
   border-top: 1.5px solid rgba(232, 97, 60, .9);
   box-shadow: 0 -2px 14px rgba(232, 97, 60, .7);
 }
-nav { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+nav { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; padding: 22px 0; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 650; letter-spacing: .01em; }
 .brand img { width: 30px; height: 30px; border-radius: 7px; }
 nav .links { display: flex; gap: 22px; font-size: 15px; color: var(--muted); }
@@ -124,15 +124,20 @@ h2 { margin: 0 0 12px; font: 600 clamp(28px, 4vw, 38px)/1.15 var(--serif); lette
 .stages li:last-child::after { display: none; }
 .stages b { color: var(--text); font-weight: 650; }
 .hold .note { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+.hold .note + .note { margin-top: 12px; }
 .hold .note strong { color: var(--text); }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
 .feature { padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
 .feature h3 { margin: 0 0 6px; font-size: 17px; }
 .feature p { margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
+.feature ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
+.feature li { margin: 0 0 8px; }
+.feature li:last-child { margin-bottom: 0; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 9px; background: var(--gold); box-shadow: 0 0 10px var(--gold); vertical-align: 1px; }
-.feature:nth-child(2) .dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
-.feature:nth-child(3) .dot { background: var(--ember); box-shadow: 0 0 10px var(--ember); }
-.feature:nth-child(4) .dot { background: #de3a4c; box-shadow: 0 0 10px #de3a4c; }
+.feature:nth-child(4n+2) .dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+.feature:nth-child(4n+3) .dot { background: var(--ember); box-shadow: 0 0 10px var(--ember); }
+.feature:nth-child(4n) .dot { background: #de3a4c; box-shadow: 0 0 10px #de3a4c; }
+.platforms { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 
 /* ---- Download ---- */
 .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
@@ -146,7 +151,7 @@ h2 { margin: 0 0 12px; font: 600 clamp(28px, 4vw, 38px)/1.15 var(--serif); lette
 .more { margin-top: 22px; font-size: 15px; color: var(--muted); }
 .more a { color: var(--cream); }
 
-.dl code { font: 13.5px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--glow); overflow-wrap: anywhere; }
+.dl code, .help p code { font: 13.5px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--glow); overflow-wrap: anywhere; }
 
 /* ---- Changelog ---- */
 .changelog { max-width: 760px; }
@@ -246,12 +251,12 @@ footer .links { display: flex; gap: 20px; }
       <source src="namaz-intro.mp4" type="video/mp4">
       Your browser can't play this video. <a href="namaz-intro.mp4">Download it</a>.
     </video>
-    <p class="cap">Shown on a Mac. On Windows the island is a pill at the top of the screen.</p>
+    <p class="cap">Shown on a Mac. On Windows and Linux the island is a pill at the top of the screen.</p>
   </section>
 
   <section id="see">
     <h2>Always there, until it matters</h2>
-    <p class="sub">Next to the notch or in the tray, a small island shows the next prayer and the time left. Open it for the whole day.</p>
+    <p class="sub">A small island shows the next prayer and the time left: at the notch on a Mac, and as a pill at the top of the screen on Windows and Linux. Click it on a Mac, or point at it on Windows and Linux, for the whole day. Or keep a card on your desktop instead.</p>
     <div class="see">
       <img class="island" src="island.png" alt="The island open, showing Dhuhr ending in 13 minutes in amber, with a Prayed button and the day's times" width="400" height="164">
       <img class="card" src="card.png" alt="The desktop card at dusk showing the next prayer, a countdown and the day's six times" width="364" height="224">
@@ -264,11 +269,12 @@ footer .links { display: flex; gap: 20px; }
     <div class="hold">
       <div>
         <ol class="stages">
-          <li style="--c: var(--gold)"><b>20 minutes left.</b> The island turns gold and starts to pulse, with a soft chime.</li>
+          <li style="--c: var(--gold)"><b>20 minutes left.</b> The island or card turns gold and starts to pulse, with a soft chime.</li>
           <li style="--c: var(--amber)"><b>15 minutes.</b> Amber, and the pulse quickens.</li>
           <li style="--c: var(--ember)"><b>10 minutes.</b> Every screen is covered with "Prayer is better than work." There is no snooze and no dismiss.</li>
           <li style="--c: #de3a4c"><b>5 minutes.</b> Red, with a heartbeat, until you press and hold <strong>Prayed</strong> for three seconds, or the time ends.</li>
         </ol>
+        <p class="note"><strong>Locked down on a Mac.</strong> While the cover is up, Namaz comes to the front, and app switching with Command-Tab, Hide, the Dock, the menu bar and, on macOS 27, hot corners are turned off. This part is Mac only.</p>
         <p class="note"><strong>Your choice, not a trap.</strong> You can pause the alerts for an hour or a few days, switch the cover off in Settings, or quit Namaz. It just makes ignoring a prayer something you have to decide to do.</p>
       </div>
       <img src="cover.jpg" alt="The screen cover at four minutes left: a red horizon with the sun resting on it, the words Prayer is better than work, and a Prayed button to press and hold" width="1440" height="900" loading="lazy">
@@ -276,11 +282,54 @@ footer .links { display: flex; gap: 20px; }
   </section>
 
   <section id="features">
+    <h2>What you get</h2>
+    <p class="sub">On Mac, Windows and Linux.</p>
     <div class="features">
-      <div class="feature"><h3><span class="dot"></span>The adhan, at each prayer</h3><p>Recorded at Masjid an-Nabawi in Madinah, or choose your own audio file. Optional reminders before each time.</p></div>
-      <div class="feature"><h3><span class="dot"></span>Times you can trust</h3><p>Eleven calculation methods, Hanafi or standard Asr, and a time field for every prayer to match your local mosque.</p></div>
+      <div class="feature"><h3><span class="dot"></span>The adhan, at each prayer</h3><p>Recorded at Masjid an-Nabawi in Madinah, or choose your own audio file. Switch each prayer's alarm on or off, and add a reminder some minutes before if you like.</p></div>
+      <div class="feature"><h3><span class="dot"></span>Times you can trust</h3><p>Eleven calculation methods, Hanafi or standard Asr, a rule for high latitudes, and a time field for every prayer to match your local mosque.</p></div>
       <div class="feature"><h3><span class="dot"></span>Mark it prayed</h3><p>One tap on <strong>Prayed</strong> and a tick appears. Changed your mind? Untick it. Asr counts down to 20 minutes before Maghrib, when delaying it becomes disliked.</p></div>
+      <div class="feature"><h3><span class="dot"></span>Pause when you need to</h3><p>Quiet the end-of-time alerts and the screen cover for an hour, the rest of today, 3 days or 7 days. They come back by themselves, and the adhan still rings.</p></div>
+      <div class="feature"><h3><span class="dot"></span>Island or desktop card</h3><p>Keep the island, or switch in Settings to a card on the desktop, with a sky that changes through the day. You can also hide it altogether.</p></div>
+      <div class="feature"><h3><span class="dot"></span>Wherever you are</h3><p>Use your computer's location, pick a city, or type in coordinates. The starting method and Asr school are chosen from your time zone.</p></div>
+      <div class="feature"><h3><span class="dot"></span>Hijri date and Qibla</h3><p>The Hijri date moves on at Maghrib, and you can shift it by up to two days. The timetable also shows the Qibla bearing.</p></div>
       <div class="feature"><h3><span class="dot"></span>Yours to keep</h3><p>Free, with no account and no ads. Open source under the MIT licence.</p></div>
+    </div>
+  </section>
+
+  <section id="platforms">
+    <h2>Mac, Windows and Linux</h2>
+    <p class="sub">The same prayer times, adhan, alerts and screen cover, with a few differences.</p>
+    <div class="features platforms">
+      <div class="feature">
+        <h3>On a Mac</h3>
+        <p>macOS 14 or later, Apple Silicon and Intel (the Intel build is untested).</p>
+        <ul>
+          <li>The next prayer sits in the menu bar. Click it for the timetable.</li>
+          <li>The island sits at the notch, or just under the menu bar on a screen without one. It opens when you click it.</li>
+          <li>The desktop card can be dragged anywhere. Right-click it or the island to switch between them.</li>
+          <li><kbd>⌘</kbd> <kbd>Q</kbd> quits Namaz while the screen is covered.</li>
+          <li>Only the Mac app locks down Command-Tab, the Dock and the rest while covered.</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <h3>On Windows</h3>
+        <p>Windows 10 or later.</p>
+        <ul>
+          <li>Namaz lives in the tray. The next prayer is in the icon's tooltip; click the icon for the timetable.</li>
+          <li>The island is a pill at the top of the screen. It opens when you point at it.</li>
+          <li><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Q</kbd> quits Namaz while the screen is covered.</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <h3>On Linux</h3>
+        <p>64-bit (x86_64), as a .deb or an AppImage.</p>
+        <ul>
+          <li>Namaz lives in the tray. Its menu shows the next prayer; choose <strong>Show Prayer Times</strong> for the timetable.</li>
+          <li>The island is a pill that opens when you point at it.</li>
+          <li><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Q</kbd> quits Namaz while the screen is covered.</li>
+          <li>On Wayland, Namaz cannot place its windows, the quit keys work only inside the cover (it also has a Quit button), and with several monitors only one is covered.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -290,7 +339,7 @@ footer .links { display: flex; gap: 20px; }
     <div class="downloads">
       <div class="dl" id="dl-mac">
         <h3>For Mac</h3>
-        <p class="meta">macOS 14 or later · Apple Silicon and Intel<br><span id="mac-file">Disk image (.dmg)</span></p>
+        <p class="meta">macOS 14 or later · Apple Silicon and Intel (untested)<br><span id="mac-file">Disk image (.dmg)</span></p>
         <a class="btn primary" id="mac-link" href="https://github.com/MajorAbdullah/namaz/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11.2l4.1-4.1 1.4 1.4L12 17 6.5 11.5l1.4-1.4L12 14.2V3zM5 19h14v2H5z"/></svg>Download for Mac</a>
         <ol>
           <li>Open the downloaded file.</li>
@@ -315,7 +364,7 @@ footer .links { display: flex; gap: 20px; }
         <ol>
           <li>Make the file runnable, then open it: <code>chmod +x Namaz-*.AppImage</code></li>
           <li>On Debian or Ubuntu you can instead install the <a id="linux-deb-link" href="https://github.com/MajorAbdullah/namaz/releases/latest">.deb package</a>: <code>sudo apt install ./Namaz-*.deb</code></li>
-          <li>Look for Namaz's icon in the system tray. For the adhan to play, install <code>gstreamer1.0-plugins-good</code> and <code>gstreamer1.0-libav</code>.</li>
+          <li>Look for Namaz's icon in the system tray. The .deb installs what it needs for sound. With the AppImage, you may need to <a href="#help-linux">add two sound packages</a>.</li>
         </ol>
       </div>
     </div>
@@ -325,6 +374,15 @@ footer .links { display: flex; gap: 20px; }
   <section id="changelog" class="changelog">
     <h2>What's new</h2>
     <p class="sub">The latest versions, newest first.</p>
+
+    <article class="release">
+      <h3>1.4.1 <time datetime="2026-12-05">5 December 2026</time></h3>
+      <ul>
+        <li><strong>The screen cover stays up (Mac).</strong> The cover could disappear, for example when the app was hidden with another app's Hide Others, and then not come back. It can no longer be hidden, it appears on every Stage Manager stage, and it is put back on top when you change Space or app, and once a second.</li>
+        <li><strong>Locked down while the cover is up (Mac).</strong> Namaz comes to the front, and app switching (Command-Tab), Hide, the Dock, the menu bar and, on macOS 27, hot corners are turned off. The ways out are holding <strong>Prayed</strong>, and <strong>Command-Q</strong>; the cover also goes when the prayer's time ends.</li>
+        <li><strong>Windows and Linux.</strong> There are no code changes; they are rebuilt under the new version number.</li>
+      </ul>
+    </article>
 
     <article class="release">
       <h3>1.4.0 <time datetime="2026-10-23">23 October 2026</time></h3>
@@ -341,20 +399,12 @@ footer .links { display: flex; gap: 20px; }
       </ul>
     </article>
 
-    <article class="release">
-      <h3>1.3.0 <time datetime="2026-10-08">8 October 2026</time></h3>
-      <ul>
-        <li><strong>Namaz for Windows.</strong> The same app now runs on Windows 10 and later, from the system tray: the prayer times, the adhan, <strong>Prayed</strong> marks, the end-of-time alerts and the screen cover, and the same settings. Windows has no notch, so the island is a pill at the top of the screen; a tray icon cannot show text, so what the Mac shows in the menu bar is in the icon's tooltip; and <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Q</kbd> takes the place of <kbd>⌘</kbd> <kbd>Q</kbd> as the way out of the screen cover.</li>
-        <li>The Mac app is unchanged.</li>
-      </ul>
-    </article>
-
     <p class="more">Every version, back to 1.0, is in the <a href="https://github.com/MajorAbdullah/namaz/blob/main/CHANGELOG.md">full changelog</a>.</p>
   </section>
 
   <section id="help" class="help">
     <h2>If Namaz won't open</h2>
-    <p class="sub">This is normal the first time. Namaz is free and is not signed with a paid developer account, so Mac and Windows ask you to confirm once. It is safe, and you won't be asked again.</p>
+    <p class="sub">This is normal the first time. Namaz is free and is not signed with a paid developer account, so Mac and Windows ask you to confirm once. It is safe, and you won't be asked again. There is <a href="#help-linux">help for Linux</a> further down.</p>
 
     <h3 id="help-mac">On a Mac</h3>
     <ol class="steps">
@@ -397,6 +447,10 @@ footer .links { display: flex; gap: 20px; }
       <div><p>In Namaz's Settings, open <strong>Alarms</strong> and press <strong>Test Alarm</strong>, and check your Mac's volume. The alarm rings only while your Mac is awake and Namaz is running, so turn on <strong>Open Namaz at login</strong> in General.</p></div>
     </details>
     <details>
+      <summary>A full-screen cover appeared and I need my screen back</summary>
+      <div><p>Namaz covers the screen in the last ten minutes of a prayer you haven't marked. Press and hold <strong>Prayed</strong> for three seconds, or press <kbd>⌘</kbd> <kbd>Q</kbd> to quit Namaz. Command-Tab, the Dock and the menu bar are turned off on purpose while the cover is up.</p></div>
+    </details>
+    <details>
       <summary>My Mac belongs to work or school</summary>
       <div><p>The administrator may have turned off opening apps that are not from the App Store. Only they can allow it.</p></div>
     </details>
@@ -412,7 +466,39 @@ footer .links { display: flex; gap: 20px; }
     </details>
     <details>
       <summary>A full-screen cover appeared and I need my screen back</summary>
-      <div><p>Namaz covers the screen in the last ten minutes of a prayer you haven't marked. Press and hold <strong>Prayed</strong> for three seconds, or press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Q</kbd> to quit Namaz. On a Mac, <kbd>⌘</kbd> <kbd>Q</kbd> does the same.</p></div>
+      <div><p>Namaz covers the screen in the last ten minutes of a prayer you haven't marked. Press and hold <strong>Prayed</strong> for three seconds, or press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Q</kbd> to quit Namaz.</p></div>
+    </details>
+
+    <h3 id="help-linux">On Linux</h3>
+    <details>
+      <summary>The AppImage won't open</summary>
+      <div>
+        <p>Make the file runnable, then open it. In a terminal:</p>
+        <div class="cmd"><code>chmod +x ~/Downloads/Namaz-*.AppImage</code><button type="button" data-copy="chmod +x ~/Downloads/Namaz-*.AppImage">Copy</button></div>
+      </div>
+    </details>
+    <details>
+      <summary>I don't hear the adhan</summary>
+      <div>
+        <p>On Linux, sound comes through GStreamer. The .deb installs the packages Namaz needs. If you use the AppImage, on Debian or Ubuntu run:</p>
+        <div class="cmd"><code>sudo apt install gstreamer1.0-plugins-good gstreamer1.0-libav</code><button type="button" data-copy="sudo apt install gstreamer1.0-plugins-good gstreamer1.0-libav">Copy</button></div>
+        <p>Then open Namaz again. In its Settings, open <strong>Alarms</strong> and press <strong>Test Alarm</strong>.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Clicking the tray icon only shows a menu</summary>
+      <div><p>That is how it works on Linux. The menu shows the next prayer. Choose <strong>Show Prayer Times</strong> for the timetable, or <strong>Settings</strong> to change things.</p></div>
+    </details>
+    <details>
+      <summary>A full-screen cover appeared and I need my screen back</summary>
+      <div><p>Press and hold <strong>Prayed</strong> for three seconds, or press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Q</kbd> to quit Namaz. On Wayland, the keys work while the cover has the keyboard, and the cover also has a <strong>Quit Namaz</strong> button.</p></div>
+    </details>
+    <details>
+      <summary>The island or card is in the wrong place on Wayland</summary>
+      <div>
+        <p>Wayland does not let Namaz place its windows. You can start it through XWayland instead, where it behaves as on X11. For the AppImage:</p>
+        <div class="cmd"><code>GDK_BACKEND=x11 ~/Downloads/Namaz-*.AppImage</code><button type="button" data-copy="GDK_BACKEND=x11 ~/Downloads/Namaz-*.AppImage">Copy</button></div>
+      </div>
     </details>
 
     <p class="more">Something else? <a href="https://github.com/MajorAbdullah/namaz/issues/new">Tell us on GitHub</a>.</p>
