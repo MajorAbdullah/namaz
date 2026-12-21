@@ -45,3 +45,20 @@ describe("closing when the pointer has gone", () => {
     expect(run([[0, true], [1000, true], [5000, true]], open)).toEqual([true, true, true]);
   });
 });
+
+describe("a pointer that is on its way to grab the island", () => {
+  it("does not open it while still moving, however long it takes", () => {
+    let state = HOVER_START;
+    for (let t = 0; t < 3000; t += 60) state = hoverStep(state, true, 1000 + t, delays, false);
+    expect(state.hovered).toBe(false);
+  });
+
+  it("opens only after the pointer has then been still for the whole wait", () => {
+    let state = HOVER_START;
+    for (let t = 0; t < 1000; t += 60) state = hoverStep(state, true, 1000 + t, delays, false);
+    for (let t = 1000; t < 1400; t += 60) state = hoverStep(state, true, 1000 + t, delays, true);
+    expect(state.hovered).toBe(false); // 400 ms still: not yet
+    state = hoverStep(state, true, 1000 + 1400 + 100, delays, true);
+    expect(state.hovered).toBe(true);
+  });
+});

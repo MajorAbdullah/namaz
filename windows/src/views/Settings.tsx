@@ -6,6 +6,7 @@ import {
   type ClockFormat,
   type MenuBarStyle,
   type Snapshot,
+  type IslandShape,
   type WidgetLayout,
   currentPlace,
 } from "../app";
@@ -34,6 +35,7 @@ import {
 } from "../core";
 import { TONES } from "../platform/audio";
 import { isLinux, isWindows } from "../platform/os";
+import { SHAPES } from "../shell/islandMenu";
 import { PauseAlertsMenu } from "./Popover";
 
 export type SettingsTab = "general" | "alarms" | "runningOut" | "calculation";
@@ -196,6 +198,17 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
         />
         {isWindows() && (
           <>
+            <Field label="Closed island" disabled={!settings.showsWidget || settings.widgetLayout !== "island"}>
+              <select
+                value={settings.islandShape}
+                disabled={!settings.showsWidget || settings.widgetLayout !== "island"}
+                onChange={(event) => actions.patch({ islandShape: event.currentTarget.value as IslandShape })}
+              >
+                {SHAPES.map((shape) => (
+                  <option value={shape.id}>{shape.label}</option>
+                ))}
+              </select>
+            </Field>
             <Toggle
               label="Keep the island above other windows"
               checked={settings.islandStaysOnTop}

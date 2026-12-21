@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Urgency, type PrayerEvent } from "../core";
 import { sendCommand } from "../platform/bus";
-import { islandCollapsedSize, islandHoverDelays, islandWindowSize } from "../platform/os";
+import { islandCollapsedSize, islandHoverDelays, islandWindowSize, setIslandShape } from "../platform/os";
+import { publishEvent } from "../platform/bus";
+import { showIslandMenu } from "../shell/islandMenu";
 import { HOVER_START, hoverStep } from "../shell/hover";
 import { dragIsland, isDragGesture, placeIsland, pointerInWindow, rememberIslandPosition, resetIslandPosition, setClickThrough } from "../shell/windowing";
 import { ISLAND, IslandContent, islandSize } from "./Island";
@@ -11,6 +13,9 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** How often the pointer is looked for. Fast enough that a dwell of under half a second is judged to the tenth. */
 const WATCH_MS = 60;
+
+/** How far, in pixels, the pointer may drift between looks and still count as resting. */
+const STILL_PX = 3;
 
 /** How long the island's window must have sat still, after being dragged, before it is put right. */
 const SETTLE_MS = 700;
@@ -33,12 +38,17 @@ export function FloatingIsland() {
   const [placing, setPlacing] = useState(false);
   const previousUrgency = useRef<Urgency>(Urgency.calm);
   const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  /** Set by pressing on the closed island: whoever presses on it means to move it, so it stays shut until the pointer has left. */
+  const grabbed = useRef(false);
 
   const ringing = content?.headline.kind === "ringing";
   const urgency = content?.urgency ?? Urgency.calm;
   const open = hovered || peeking || ringing;
   const clickThrough = snapshot?.settings.islandClickThrough === true;
 
+  // The shape the user chose sets the closed island's size, here and wherever the window is placed.
+  const shape = snapshot?.settings.islandShape ?? "capsule";
+  setIslandShape(shape);
   const pill = islandCollapsedSize();
   const panel = islandSize(true, ringing);
   // Opening from the bottom of the screen, the island grows upward, so it still covers where it was.
@@ -59,6 +69,13 @@ export function FloatingIsland() {
   // What the watcher below needs to know, which it cannot get from a render that is already over.
   const live = useRef({ open, offset, pill, panel, panelTop, clickThrough });
   live.current = { open, offset, pill, panel, panelTop, clickThrough };
+
+  // A new shape changes the island's size, so the window is put right round it.
+  const firstShape = useRef(true);
+  useEffect(() => {
+    if (firstShape.current) return void (firstShape.current = false);
+    void place().catch(() => {});
+  }, [shape]);
 
   /** Puts the window where the island's place says, and learns where the island then sits in it. */
   const place = useRef(async (reset = false) => {
@@ -103,6 +120,7 @@ export function FloatingIsland() {
     let state = HOVER_START;
     let ignoring: boolean | null = null;
     let lastWindow: { x: number; y: number } | null = null;
+    let lastPointer: { x: number; y: number } | null = null;
     let movedAt = 0;
     const tick = async () => {
       if (busy || stopped) return;
@@ -116,7 +134,12 @@ export function FloatingIsland() {
           : { x: here.offset.x, y: here.offset.y, width: here.pill.width, height: here.pill.height };
         const inside = at.x >= box.x && at.x < box.x + box.width && at.y >= box.y && at.y < box.y + box.height;
 
-        const next = hoverStep(state, inside, Date.now(), delays);
+        // Resting is what asks for the island to open; a pointer still travelling is not, and neither
+        // is one that has pressed on the island to move it.
+        const still = !lastPointer || Math.hypot(at.x - lastPointer.x, at.y - lastPointer.y) <= STILL_PX;
+        lastPointer = { x: at.x, y: at.y };
+        if (!inside) grabbed.current = false;
+        const next = grabbed.current && !here.open ? { hovered: false, since: 0 } : hoverStep(state, inside, Date.now(), delays, still);
         if (next.hovered !== state.hovered) setHovered(next.hovered);
         state = next;
 
@@ -153,7 +176,18 @@ export function FloatingIsland() {
   return (
     <div
       class="window-fill"
-      onContextMenu={(event) => event.preventDefault()}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        const settings = snapshot!.settings;
+        const patch = (change: Partial<typeof settings>) => sendCommand({ type: "patchSettings", patch: change });
+        void showIslandMenu(settings, {
+          setShape: (islandShape) => patch({ islandShape }),
+          setStaysOnTop: (islandStaysOnTop) => patch({ islandStaysOnTop }),
+          moveToTopCentre: () => void place(true).catch(() => {}),
+          openSettings: () => void publishEvent("open-settings"),
+          close: () => patch({ showsWidget: false }),
+        }).catch(() => {});
+      }}
       // The island can be moved by dragging it, except by its buttons, and put back by double-clicking.
       onDblClick={(event) => {
         if ((event.target as Element).closest("button")) return;
@@ -163,6 +197,7 @@ export function FloatingIsland() {
           .catch(() => {});
       }}
       onMouseDown={(event) => {
+        if (event.button === 0 && !live.current.open) grabbed.current = true;
         pressedAt.current = event.button === 0 && !(event.target as Element).closest("button") ? { x: event.screenX, y: event.screenY } : null;
       }}
       onMouseMove={(event) => {

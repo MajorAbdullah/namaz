@@ -19,10 +19,13 @@ export function hoverStep(
   inside: boolean,
   now: number,
   delays: { open: number; close: number },
+  /** Whether the pointer is resting: one still on its way to something, or about to grab the island, is not asking for it to open. */
+  still = true,
 ): HoverState {
   if (!state.hovered) {
     if (!inside) return state.since === 0 ? state : { hovered: false, since: 0 };
-    const since = state.since || now;
+    // Opening waits for the pointer to come to rest; moving again starts the wait afresh.
+    const since = still ? state.since || now : now;
     return now - since >= delays.open ? { hovered: true, since: 0 } : { hovered: false, since };
   }
   if (inside) return state.since === 0 ? state : { hovered: true, since: 0 };

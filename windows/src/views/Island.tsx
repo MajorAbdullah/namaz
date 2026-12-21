@@ -2,7 +2,7 @@ import { type CardContent } from "../app";
 import { type PrayerEvent, prayerName } from "../core";
 import { PrayedButton, ProgressBar, StopButton, TimesStrip, breatheClass } from "./Card";
 import { Icon, prayerIcon } from "./icons";
-import { islandCollapsedSize, isWindows } from "../platform/os";
+import { currentIslandShape, islandCollapsedSize, isWindows } from "../platform/os";
 import { Countdown } from "../app";
 import { skyTheme, urgencyColor, urgencyIcon } from "./theme";
 
@@ -19,14 +19,18 @@ export const ISLAND = {
 
 /** The height of the bar across the top of the open island, which the details sit under. */
 const OPEN_BAR_HEIGHT = 30;
-const WINDOWS_EXTRA_HEIGHT = 18;
+/** Windows: what the details need to be of equal margin all round, which the Mac layout was a little short of. */
+const WINDOWS_DETAILS_HEIGHT = { calm: 148, ringing: 158 };
 
 export function islandSize(expanded: boolean, ringing: boolean) {
   if (!expanded) return islandCollapsedSize();
   return {
     width: ISLAND.expandedWidth,
-    // Windows gives the details a little more room: the strip of times needs space under it too.
-    height: OPEN_BAR_HEIGHT + (ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight) + (isWindows() ? WINDOWS_EXTRA_HEIGHT : 0),
+    // Windows gives the details exactly the room they need, so the margin under the strip of times
+    // is the same as at its sides.
+    height:
+      OPEN_BAR_HEIGHT +
+      (isWindows() ? (ringing ? WINDOWS_DETAILS_HEIGHT.ringing : WINDOWS_DETAILS_HEIGHT.calm) : ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight),
   };
 }
 
@@ -61,13 +65,16 @@ export function IslandContent({
   /** The colour of the part of the day, or of the warning while there is one. */
   const accent = urgencyColor(content.urgency) ?? skyTheme(content.period).glow;
   const warning = content.warning !== null;
-  /** Windows: closed, it is a small capsule. */
+  /** Windows: closed, it is a small capsule, a smaller one, or a circle, as chosen. */
   const capsule = isWindows() && !expanded;
+  const shape = capsule ? currentIslandShape() : "capsule";
+  const showName = shape === "capsule";
+  const showDigits = shape !== "circle";
   const next = content.rows.find((row) => row.state === "next");
 
   return (
     <div
-      class={`island ${expanded ? "island-open" : ""} ${capsule ? "island-capsule" : ""} ${placing ? "island-placing" : ""}`}
+      class={`island ${expanded ? "island-open" : ""} ${capsule ? "island-capsule" : ""} ${shape === "circle" ? "island-circle" : ""} ${placing ? "island-placing" : ""}`}
       style={{
         width: `${size.width}px`,
         height: `${size.height}px`,
@@ -90,7 +97,7 @@ export function IslandContent({
                 <Icon name={warning ? urgencyIcon(content.urgency) : next ? prayerIcon(next.prayer) : "moonStars"} size={14} />
               </span>
               {/* During a warning, only the prayer's name: the hourglass and the colour say the rest. */}
-              <span class="island-title">{warning ? (content.openTitle ?? content.headline.title) : content.headline.title}</span>
+              {showName && <span class="island-title">{warning ? (content.openTitle ?? content.headline.title) : content.headline.title}</span>}
             </>
           )}
           {content.headline.kind === "ringing" && (
@@ -98,11 +105,12 @@ export function IslandContent({
               <span style={{ color: accent }} class="island-icon ring-bell">
                 <Icon name="bellRinging" size={14} />
               </span>
-              <span class="island-title">{content.headline.title}</span>
+              {showName && <span class="island-title">{content.headline.title}</span>}
             </>
           )}
-          {content.headline.kind === "unavailable" && <span class="island-title">Namaz</span>}
+          {content.headline.kind === "unavailable" && (showName || !capsule) && <span class="island-title">Namaz</span>}
         </div>
+        {showDigits && (
         <div class="island-side island-right">
           {content.headline.kind === "upcoming" && (
             <span class="digits" style={{ color: urgencyColor(content.urgency) ?? "#fff" }}>
@@ -112,6 +120,7 @@ export function IslandContent({
           {content.headline.kind === "ringing" && <span>now</span>}
           {content.headline.kind === "unavailable" && <span>No times</span>}
         </div>
+        )}
       </div>
 
       {expanded && (

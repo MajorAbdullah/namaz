@@ -18,9 +18,28 @@ export function islandIsMovable(userAgent?: string): boolean {
   return isLinux(userAgent) || isWindows(userAgent);
 }
 
-/** The closed island: a small capsule on Windows, which has no notch to blend with, and the wide pill elsewhere. */
+export type IslandShape = "capsule" | "compact" | "circle";
+
+const SHAPE_SIZES: Record<IslandShape, { width: number; height: number }> = {
+  capsule: { width: 168, height: 28 },
+  compact: { width: 108, height: 28 },
+  circle: { width: 30, height: 30 },
+};
+
+let shape: IslandShape = "capsule";
+
+/** Windows: the shape the user chose for the closed island, which the sizes below follow. */
+export function setIslandShape(next: IslandShape): void {
+  shape = next;
+}
+
+export function currentIslandShape(): IslandShape {
+  return shape;
+}
+
+/** The closed island: a small capsule (or smaller) on Windows, which has no notch to blend with, and the wide pill elsewhere. */
 export function islandCollapsedSize(userAgent?: string): { width: number; height: number } {
-  return isWindows(userAgent) ? { width: 168, height: 28 } : { width: 224, height: 30 };
+  return isWindows(userAgent) ? SHAPE_SIZES[shape] : { width: 224, height: 30 };
 }
 
 /**
@@ -38,7 +57,7 @@ export function islandWindowSize(): { width: number; height: number } {
  * off the edge does not close it. Elsewhere it opens and closes at once, as it always has.
  */
 export function islandHoverDelays(userAgent?: string): { open: number; close: number } {
-  return isWindows(userAgent) ? { open: 450, close: 250 } : { open: 0, close: 0 };
+  return isWindows(userAgent) ? { open: 600, close: 250 } : { open: 0, close: 0 };
 }
 
 /** The kind of desktop session the shell runs in, as `session_kind` in the Rust shell reads it. */
