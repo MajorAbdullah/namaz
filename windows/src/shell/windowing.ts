@@ -65,6 +65,65 @@ export async function monitorBounds(): Promise<{ x: number; y: number; width: nu
   }));
 }
 
+/** The taskbar as a strip of the main monitor, in logical pixels, found from what the work area leaves out. */
+export interface Strip {
+  edge: "bottom" | "top" | "none";
+  y: number;
+  height: number;
+  left: number;
+  right: number;
+}
+
+export function stripOf(
+  monitor: { position: { x: number; y: number }; size: { width: number; height: number } },
+  work: { position: { x: number; y: number }; size: { width: number; height: number } },
+  scale: number,
+): Strip {
+  const left = monitor.position.x / scale;
+  const right = (monitor.position.x + monitor.size.width) / scale;
+  const sideways = work.position.x !== monitor.position.x || work.size.width !== monitor.size.width;
+  const below = monitor.position.y + monitor.size.height - (work.position.y + work.size.height);
+  const above = work.position.y - monitor.position.y;
+  if (!sideways && below > 0) return { edge: "bottom", y: (monitor.position.y + monitor.size.height - below) / scale, height: below / scale, left, right };
+  if (!sideways && above > 0) return { edge: "top", y: monitor.position.y / scale, height: above / scale, left, right };
+  return { edge: "none", y: 0, height: 0, left, right };
+}
+
+/** Finds the taskbar on the main monitor. */
+export async function primaryStrip(): Promise<Strip | null> {
+  if (!isTauri) return null;
+  const { primaryMonitor } = await api();
+  const monitor = await primaryMonitor();
+  if (!monitor) return null;
+  const work = (monitor as { workArea?: { position: { x: number; y: number }; size: { width: number; height: number } } }).workArea ?? { position: monitor.position, size: monitor.size };
+  return stripOf(monitor, work, monitor.scaleFactor);
+}
+
+/**
+ * Puts the taskbar widget in the empty part of the taskbar, left of the tray by default or where
+ * the user dragged it along the bar. Without a taskbar to sit in (one that hides itself, or runs
+ * down a side) it sits just above the bottom right corner instead.
+ */
+export async function placeTaskbarWidget(width: number, savedX: number | null): Promise<{ x: number; y: number; height: number } | null> {
+  if (!isTauri) return null;
+  const strip = await primaryStrip();
+  if (!strip) return null;
+  const { getCurrentWindow, LogicalPosition, LogicalSize } = await api();
+  const height = strip.edge === "none" ? 40 : Math.round(strip.height);
+  const x = clampX(savedX ?? strip.right - 260 - width, strip, width);
+  const y = strip.edge === "none" ? (await primaryArea())!.y + (await primaryArea())!.height - height - 12 : strip.y;
+  const window = getCurrentWindow();
+  await window.setSize(new LogicalSize(width, height));
+  await window.setPosition(new LogicalPosition(Math.round(x), Math.round(y)));
+  // The taskbar raises itself whenever it is used; asking again keeps the widget above it.
+  await window.setAlwaysOnTop(true).catch(() => {});
+  return { x, y, height };
+}
+
+export function clampX(x: number, strip: { left: number; right: number }, width: number): number {
+  return Math.min(Math.max(x, strip.left + 8), strip.right - width - 8);
+}
+
 /**
  * Where the alarm banner opens on Windows. Beside the taskbar it rises out of its corner, just
  * above it; for the notification panel it comes out of the middle of the left edge.

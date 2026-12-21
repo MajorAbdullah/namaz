@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultSettings, readSettings } from "../app";
-import { bannerSpot } from "../shell/windowing";
-import { glanceText } from "../shell/tray";
+import { bannerSpot, stripOf } from "../shell/windowing";
 
 const screen = { x: 0, y: 0, width: 1536, height: 816 }; // a work area, taskbar already taken off
 
@@ -29,20 +28,28 @@ describe("where the alarm banner opens", () => {
   });
 });
 
-describe("the taskbar icon's countdown", () => {
-  it("shows hours and minutes over an hour, minutes under it", () => {
-    expect(glanceText(4 * 3600 + 23 * 60 + 46)).toBe("4:23");
-    expect(glanceText(3600)).toBe("1:00");
-    expect(glanceText(3599)).toBe("59m");
-    expect(glanceText(12 * 60)).toBe("12m");
-    expect(glanceText(59)).toBe("<1m");
-  });
-});
-
 describe("the widget's home", () => {
   it("starts on the screen, and an unknown saved value is ignored", () => {
     expect(defaultSettings("Asia/Karachi").widgetHome).toBe("screen");
     expect(readSettings({ widgetHome: "moon" }, "Asia/Karachi").widgetHome).toBe("screen");
     expect(readSettings({ widgetHome: "taskbar" }, "Asia/Karachi").widgetHome).toBe("taskbar");
+  });
+});
+
+describe("finding the taskbar", () => {
+  const monitor = { position: { x: 0, y: 0 }, size: { width: 1920, height: 1200 } };
+  it("is the strip under the work area when the taskbar is at the bottom", () => {
+    const strip = stripOf(monitor, { position: { x: 0, y: 0 }, size: { width: 1920, height: 1140 } }, 1.25);
+    expect(strip).toEqual({ edge: "bottom", y: 1140 / 1.25, height: 60 / 1.25, left: 0, right: 1920 / 1.25 });
+  });
+  it("is the strip above the work area when it is at the top", () => {
+    const strip = stripOf(monitor, { position: { x: 0, y: 60 }, size: { width: 1920, height: 1140 } }, 1.25);
+    expect(strip.edge).toBe("top");
+    expect(strip.y).toBe(0);
+    expect(strip.height).toBe(60 / 1.25);
+  });
+  it("says there is none when the work area is the whole screen, as with a hidden or side taskbar", () => {
+    expect(stripOf(monitor, { position: { x: 0, y: 0 }, size: { width: 1920, height: 1200 } }, 1).edge).toBe("none");
+    expect(stripOf(monitor, { position: { x: 60, y: 0 }, size: { width: 1860, height: 1200 } }, 1).edge).toBe("none");
   });
 });

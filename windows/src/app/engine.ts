@@ -104,8 +104,6 @@ export class AppEngine {
   schedule: PrayerSchedule | null = null;
   ringing: PrayerEvent | null = null;
   menuBarTitle = "";
-  /** Seconds to the next prayer, for the taskbar icon on Windows; null while an alarm rings or nothing is due. */
-  glanceRemaining: number | null = null;
   warning: PrayerWarning | null = null;
   revision = 0;
 
@@ -520,6 +518,5 @@ export class AppEngine {
       title = "";
     }
     this.menuBarTitle = title;
-    this.glanceRemaining = !this.ringing && next ? Math.max(0, next.time - now) : null;
   }
 }

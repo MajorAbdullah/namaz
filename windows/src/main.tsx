@@ -11,6 +11,10 @@ async function main() {
       const { IslandWindow } = await import("./views/Live");
       return render(<IslandWindow />, root);
     }
+    case "taskbar": {
+      const { TaskbarWindow } = await import("./views/TaskbarWidget");
+      return render(<TaskbarWindow />, root);
+    }
     case "widget": {
       const { WidgetWindow } = await import("./views/Live");
       return render(<WidgetWindow />, root);

@@ -188,7 +188,7 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
               onChange={(event) => actions.patch({ widgetHome: event.currentTarget.value as WidgetHome })}
             >
               <option value="screen">On the screen</option>
-              <option value="taskbar">In the taskbar: a live countdown on the tray icon</option>
+              <option value="taskbar">In the taskbar: beside the tray, left of the clock</option>
               <option value="notifications">Only in notifications: nothing on the screen</option>
             </select>
           </Field>

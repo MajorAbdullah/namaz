@@ -8,7 +8,7 @@ import { notify } from "../platform/notifications";
 import { isWindows } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 import { loadJSON, saveJSON } from "../platform/storage";
-import { Tray, glanceText } from "./tray";
+import { Tray } from "./tray";
 import { coverWanted, WindowManager } from "./windows";
 
 async function quit(): Promise<void> {
@@ -47,16 +47,13 @@ export async function runEngine(): Promise<void> {
   engine.subscribe((snapshot) => {
     void publishState(snapshot);
     windows.sync(snapshot, coverWanted(snapshot, engine.warning?.urgency ?? Urgency.calm));
-    const glance =
-      isWindows() && snapshot.settings.widgetHome === "taskbar" && engine && engine.glanceRemaining !== null
-        ? { text: glanceText(engine.glanceRemaining), color: engine.warning ? "#e5384a" : "#4cc9f0" }
-        : null;
-    void tray.update(snapshot.menuBarTitle, snapshot.ringing !== null, glance);
+    void tray.update(snapshot.menuBarTitle, snapshot.ringing !== null);
   });
 
   await onCommand((command) => engine.dispatch(command));
   await onStateRequest(() => void publishState(engine.snapshot()));
   await onEvent("open-settings", () => void windows.openSettings());
+  await onEvent<{ x: number; y: number }>("toggle-popover", (anchor) => void windows.togglePopover(anchor));
 
   if (isTauri) {
     const { listen } = await import("@tauri-apps/api/event");
