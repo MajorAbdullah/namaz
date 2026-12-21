@@ -69,7 +69,13 @@ export async function runEngine(): Promise<void> {
     {
       togglePopover: (anchor) => void windows.togglePopover(anchor),
       openSettings: () => void windows.openSettings(),
-      toggleWidget: () => engine.dispatch({ type: "patchSettings", patch: { showsWidget: !engine.settings.showsWidget } }),
+      // With the widget kept in the tray or in notifications, "show" brings it back to the screen: turning it on would change nothing you could see.
+      toggleWidget: () => {
+        const { showsWidget, widgetHome } = engine.settings;
+        const patch = isWindows() && showsWidget && widgetHome !== "screen" ? { widgetHome: "screen" as const } : { showsWidget: !showsWidget };
+        engine.dispatch({ type: "patchSettings", patch });
+      },
+      setHome: isWindows() ? (widgetHome) => engine.dispatch({ type: "patchSettings", patch: { showsWidget: true, widgetHome } }) : undefined,
       quit: () => void quit(),
     },
     () => engine.settings.showsWidget,

@@ -6,6 +6,8 @@ export interface TrayActions {
   togglePopover: (anchor: { x: number; y: number }) => void;
   openSettings: () => void;
   toggleWidget: () => void;
+  /** Windows: where the widget lives. */
+  setHome?: (home: "screen" | "tray" | "notifications") => void;
   quit: () => void;
 }
 
@@ -16,9 +18,18 @@ type MenuEntry = { id: string; text: string; enabled?: boolean; action?: () => v
  * any click and starts with a way to the popover and a line saying what is next.
  */
 export function buildMenuItems(linux: boolean, actions: TrayActions, status: string, showPopover: () => void): MenuEntry[] {
+  const setHome = actions.setHome;
   const common: MenuEntry[] = [
     { id: "settings", text: "Settings…", action: actions.openSettings },
     { id: "widget", text: "Show or Hide Widget", action: actions.toggleWidget },
+    // Windows: the way back to the widget on the screen, from the tray or from notifications only.
+    ...(setHome
+      ? ([
+          { id: "home-screen", text: "Widget on the screen", action: () => setHome("screen") },
+          { id: "home-tray", text: "Widget in the tray only", action: () => setHome("tray") },
+          { id: "home-notifications", text: "Notifications only", action: () => setHome("notifications") },
+        ] as MenuEntry[])
+      : []),
     { item: "Separator" },
     { id: "quit", text: "Quit Namaz", action: actions.quit },
   ];
