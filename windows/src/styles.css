@@ -418,11 +418,20 @@ button {
 }
 /* Windows, closed: a small capsule. */
 .island-capsule {
-  border-radius: 14px;
+  border-radius: 12px;
 }
 .island-capsule .island-bar {
-  height: 28px;
-  padding: 0 12px;
+  height: 24px;
+  padding: 0 10px;
+  gap: 7px;
+  font-size: 12px;
+}
+.island-capsule .island-side {
+  gap: 5px;
+}
+/* Never cut short: the capsule is sized to fit the longest name and countdown. */
+.island-capsule .island-title {
+  overflow: visible;
 }
 /* Windows, closed, the stacked shapes: icon, time left and prayer one above the other. */
 .island-shape-circle,

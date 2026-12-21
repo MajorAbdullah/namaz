@@ -21,7 +21,8 @@ export function islandIsMovable(userAgent?: string): boolean {
 export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock";
 
 const SHAPE_SIZES: Record<IslandShape, { width: number; height: number }> = {
-  capsule: { width: 168, height: 28 },
+  // As small as holds the widest name (Maghrib) beside the widest countdown (12:34:56), icon included, with a little to spare.
+  capsule: { width: 138, height: 24 },
   circle: { width: 92, height: 92 },
   squircle: { width: 92, height: 92 },
   tall: { width: 72, height: 116 },

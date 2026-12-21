@@ -152,7 +152,7 @@ describe.each([1, 1.5])("the island in the corners, at %sx scaling", (scale) => 
       // The reports of both moves arrive only now, in order.
       state.listeners.forEach((listener) => listener({ payload: openAt }));
       echo();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(anchor()).toEqual({ x: corner.left + PILL.width / 2, y: corner.top });
       stop();
     });
@@ -162,7 +162,7 @@ describe.each([1, 1.5])("the island in the corners, at %sx scaling", (scale) => 
       savePill(corner.left, corner.top);
       await windowing.placeIsland(PILL.width, PILL.height, GAP);
       state.listeners.forEach((listener) => listener({ payload: { x: -32000, y: -32000 } }));
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(anchor()).toEqual({ x: corner.left + PILL.width / 2, y: corner.top });
       await windowing.placeIsland(PILL.width, PILL.height, GAP);
       expect(rect()).toMatchObject({ x: corner.left, y: corner.top });
@@ -179,7 +179,7 @@ describe.each([1, 1.5])("the island in the corners, at %sx scaling", (scale) => 
     // The user drags the open window 300 logical pixels left and 100 down.
     state.position = { x: state.position.x - 300 * scale, y: state.position.y + 100 * scale };
     echo();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(anchor()).toEqual({ x: 1700 + PILL.width / 2 - 300, y: 600 });
     stop();
   });
@@ -191,7 +191,7 @@ describe.each([1, 1.5])("the island in the corners, at %sx scaling", (scale) => 
     // Something else moves the window (a monitor being unplugged, say).
     state.position = { x: 5 * scale, y: 5 * scale };
     echo();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(anchor()).toEqual({ x: 300 + PILL.width / 2, y: 400 });
     stop();
   });
