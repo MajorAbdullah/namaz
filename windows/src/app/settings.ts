@@ -61,6 +61,12 @@ export interface AppSettings {
   showsWidget: boolean;
   widgetLayout: WidgetLayout;
   widgetFloatsOnTop: boolean;
+  /** Windows: whether the island floats above other windows. An alarm or a warning still raises it. */
+  islandStaysOnTop: boolean;
+  /** Windows: while closed, the island lets clicks through to the window beneath, so it never blocks a tab. */
+  islandClickThrough: boolean;
+  /** Windows: also post a toast, which stays in the notification panel, as a prayer's time runs out. */
+  warningToasts: boolean;
   menuBarStyle: MenuBarStyle;
   clockStyle: ClockStyle;
 }
@@ -84,6 +90,9 @@ export function defaultSettings(timeZone: string): AppSettings {
     showsWidget: true,
     widgetLayout: "island",
     widgetFloatsOnTop: false,
+    islandStaysOnTop: true,
+    islandClickThrough: false,
+    warningToasts: true,
     menuBarStyle: "nextPrayer",
     clockStyle: "system",
   };
@@ -187,6 +196,9 @@ export function readSettings(saved: unknown, timeZone: string): AppSettings {
   read("showsWidget", isBoolean);
   read("widgetLayout", oneOf(["island", "compact", "list"] as const));
   read("widgetFloatsOnTop", isBoolean);
+  read("islandStaysOnTop", isBoolean);
+  read("islandClickThrough", isBoolean);
+  read("warningToasts", isBoolean);
   read("menuBarStyle", oneOf(["nextPrayer", "countdown", "iconOnly"] as const));
   read("clockStyle", oneOf(["system", "twelveHour", "twentyFourHour"] as const));
   return settings;

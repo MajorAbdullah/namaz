@@ -3,7 +3,7 @@ import type { Snapshot } from "../app";
 import { Urgency } from "../core";
 import { BROWSER_ARGS, isTauri } from "../platform/runtime";
 import { onEvent, publishEvent } from "../platform/bus";
-import { coverOffersQuit, sessionKind, shouldPosition } from "../platform/os";
+import { coverOffersQuit, isWindows, sessionKind, shouldPosition } from "../platform/os";
 import { monitorBounds } from "./windowing";
 
 type Options = Record<string, unknown>;
@@ -70,6 +70,7 @@ async function destroy(label: string): Promise<void> {
  */
 export class WindowManager {
   private state = { island: false, widget: false, banner: false };
+  private islandOnTop: boolean | null = null;
   private busy: Promise<void> = Promise.resolve();
   private popoverHiddenAt = 0;
   private covers: CoverManager;
@@ -98,10 +99,16 @@ export class WindowManager {
     // When the island is showing, it opens with the alarm itself.
     const bannerWanted = ringing !== null && !islandWanted;
 
-    if (islandWanted && !this.state.island) {
-      await ensure("island", { ...FLOATING, url: "index.html?w=island", width: 224, height: 30, alwaysOnTop: true });
-    } else if (!islandWanted && this.state.island) {
+    // Windows: the island may be set not to float above other windows, since it can sit over a
+    // browser's tabs. An alarm still raises it, so it is never missed.
+    const islandOnTop = !isWindows() || settings.islandStaysOnTop || ringing !== null;
+    if (islandWanted) {
+      const island = await ensure("island", { ...FLOATING, url: "index.html?w=island", width: 224, height: 30, alwaysOnTop: islandOnTop });
+      if (isWindows() && this.islandOnTop !== islandOnTop) await island.setAlwaysOnTop(islandOnTop).catch(() => {});
+      this.islandOnTop = islandOnTop;
+    } else if (this.state.island) {
       await destroy("island");
+      this.islandOnTop = null;
     }
     this.state.island = islandWanted;
 

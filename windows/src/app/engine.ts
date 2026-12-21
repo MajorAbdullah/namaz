@@ -51,7 +51,7 @@ export interface Platform {
   stopSound(): void;
   /** A short sound for something that is not an alarm. */
   playChime(volume: number): void;
-  notify(kind: "alarm" | "reminder", title: string, body: string): void;
+  notify(kind: "alarm" | "reminder" | "warning", title: string, body: string): void;
   clearAlarmNotification(): void;
   /** Asks the computer where it is. The answer comes back through `engine.setDetectedPlace`. */
   requestLocation?(): void;
@@ -468,6 +468,8 @@ export class AppEngine {
     if (updated && updated.urgency > previous) {
       this.platform.log(`Warning: ${updated.title(this.timeZone)}, stage ${updated.urgency}`);
       if (this.ringing === null) this.playChime();
+      // The toast stays in the notification panel after the island or card has been dismissed.
+      if (this.settings.warningToasts) this.platform.notify("warning", updated.title(this.timeZone), updated.detail(this.now, this.timeZone));
     }
     this.warning = updated;
   }

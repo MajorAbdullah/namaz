@@ -33,7 +33,7 @@ import {
   prayerTimes,
 } from "../core";
 import { TONES } from "../platform/audio";
-import { isLinux } from "../platform/os";
+import { isLinux, isWindows } from "../platform/os";
 import { PauseAlertsMenu } from "./Popover";
 
 export type SettingsTab = "general" | "alarms" | "runningOut" | "calculation";
@@ -194,6 +194,31 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
           disabled={!settings.showsWidget || settings.widgetLayout === "island"}
           onChange={(on) => actions.patch({ widgetFloatsOnTop: on })}
         />
+        {isWindows() && (
+          <>
+            <Toggle
+              label="Keep the island above other windows"
+              checked={settings.islandStaysOnTop}
+              disabled={!settings.showsWidget || settings.widgetLayout !== "island"}
+              onChange={(on) => actions.patch({ islandStaysOnTop: on })}
+            />
+            <Toggle
+              label="Let clicks pass through the island while it is closed"
+              checked={settings.islandClickThrough}
+              disabled={!settings.showsWidget || settings.widgetLayout !== "island"}
+              onChange={(on) => actions.patch({ islandClickThrough: on })}
+            />
+            <Toggle
+              label="Post a notification as a prayer's time runs out"
+              checked={settings.warningToasts}
+              disabled={!settings.endOfTimeAlerts}
+              onChange={(on) => actions.patch({ warningToasts: on })}
+            />
+            <div class="dim" style={{ fontSize: "12px", padding: "2px 0 6px" }}>
+              Drag the island anywhere to move it; double-click it to put it back at the top. It opens once the pointer has rested on it for a moment. With clicks passing through, hold the pointer on it to open it, then drag it by its open card.
+            </div>
+          </>
+        )}
       </Section>
 
       <Section title="Dates and Times">

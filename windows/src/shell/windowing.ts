@@ -1,4 +1,4 @@
-import { isLinux, sessionKind, shouldPosition } from "../platform/os";
+import { islandIsMovable, sessionKind, shouldPosition } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 
 /**
@@ -133,9 +133,9 @@ function readAnchor(): { x: number; y: number } | null {
   return null;
 }
 
-/** Starts a drag of the island by the pointer. Linux only; a failure just leaves the island where it is. */
+/** Starts a drag of the island by the pointer. Linux and Windows; a failure just leaves the island where it is. */
 export async function dragIsland(): Promise<void> {
-  if (!isTauri || !isLinux()) return;
+  if (!isTauri || !islandIsMovable()) return;
   try {
     await (await api()).getCurrentWindow().startDragging();
   } catch {
@@ -144,13 +144,13 @@ export async function dragIsland(): Promise<void> {
 }
 
 /**
- * Like placeTopCenter, but on Linux the island stays where the user dragged it, since the desktop
- * there lets windows be moved freely. Other systems keep the fixed top-centre spot. The anchor is
+ * Like placeTopCenter, but on Linux and Windows the island stays where the user dragged it. Mac
+ * keeps the fixed top-centre spot. The anchor is
  * kept in logical pixels, which assumes the screens share one scale factor.
  */
 export async function placeIsland(width: number, height: number, gap: number): Promise<void> {
   if (!isTauri) return;
-  if (!isLinux()) return placeTopCenter(width, height, gap);
+  if (!islandIsMovable()) return placeTopCenter(width, height, gap);
   const { getCurrentWindow, LogicalPosition, LogicalSize, availableMonitors } = await api();
   const window = getCurrentWindow();
   clearTimeout(settleTimer);
@@ -175,9 +175,45 @@ export async function placeIsland(width: number, height: number, gap: number): P
   if (position) await window.setPosition(new LogicalPosition(position.x, position.y));
 }
 
-/** Remembers where the user drags the island (its horizontal centre and top edge). Linux only. */
+/** Forgets where the user left the island, so it goes back to the top centre of the main screen. */
+export async function resetIslandPosition(width: number, height: number, gap: number): Promise<void> {
+  try {
+    localStorage.removeItem("islandAnchor");
+  } catch {
+    // Nothing was saved to forget.
+  }
+  await placeIsland(width, height, gap);
+}
+
+/**
+ * Lets the pointer go straight through this window to whatever is under it (or not). Windows only,
+ * for the closed island: it then never blocks a browser tab or a title-bar button beneath it.
+ */
+export async function setClickThrough(through: boolean): Promise<void> {
+  if (!isTauri) return;
+  try {
+    await (await api()).getCurrentWindow().setIgnoreCursorEvents(through);
+  } catch {
+    // Without it the island simply stays clickable.
+  }
+}
+
+/** Whether the system pointer is over this window now, which a click-through window cannot hear for itself. */
+export async function pointerIsOverWindow(): Promise<boolean> {
+  if (!isTauri) return false;
+  try {
+    const { getCurrentWindow, cursorPosition } = await api();
+    const window = getCurrentWindow();
+    const [cursor, position, size] = await Promise.all([cursorPosition(), window.outerPosition(), window.outerSize()]);
+    return cursor.x >= position.x && cursor.x < position.x + size.width && cursor.y >= position.y && cursor.y < position.y + size.height;
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers where the user drags the island (its horizontal centre and top edge). Linux and Windows. */
 export async function rememberIslandPosition(): Promise<() => void> {
-  if (!isTauri || !isLinux()) return () => {};
+  if (!isTauri || !islandIsMovable()) return () => {};
   const { getCurrentWindow } = await api();
   const window = getCurrentWindow();
   let latest = 0;

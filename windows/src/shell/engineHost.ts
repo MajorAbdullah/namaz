@@ -5,6 +5,7 @@ import { onCommand, onEvent, onStateRequest, publishState } from "../platform/bu
 import { readDiagnostics } from "../platform/diagnostics";
 import { locate } from "../platform/location";
 import { notify } from "../platform/notifications";
+import { isWindows } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 import { loadJSON, saveJSON } from "../platform/storage";
 import { Tray } from "./tray";
@@ -32,7 +33,8 @@ export async function runEngine(): Promise<void> {
     playSound: (sound, volume, onEnd) => audio.play(sound, volume, onEnd),
     stopSound: () => audio.stop(),
     playChime: (volume) => audio.chime(volume),
-    notify: (_kind, title, body) => void notify(title, body),
+    // The end-of-time toasts are for Windows, whose notification panel keeps them.
+    notify: (kind, title, body) => (kind === "warning" && !isWindows() ? undefined : void notify(title, body)),
     clearAlarmNotification: () => {},
     requestLocation: () => void locate().then((place) => place && engine.setDetectedPlace(place)),
     log: (message) => console.info(`namaz: ${message}`),

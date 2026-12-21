@@ -8,6 +8,26 @@ export function isLinux(userAgent: string = typeof navigator === "undefined" ? "
   return userAgent.includes("Linux") && !userAgent.includes("Android");
 }
 
+/** True on Windows. The island is tuned for it separately: Mac and Linux keep the original behaviour. */
+export function isWindows(userAgent: string = typeof navigator === "undefined" ? "" : navigator.userAgent): boolean {
+  return userAgent.includes("Windows");
+}
+
+/** Where the user may drag the island to and have it stay: Linux and Windows, not Mac. */
+export function islandIsMovable(userAgent?: string): boolean {
+  return isLinux(userAgent) || isWindows(userAgent);
+}
+
+/**
+ * How long the pointer must rest on the island before it opens, and how long it may be away before
+ * it closes again. On Windows the island hangs over the top of other apps' windows, where the
+ * pointer often passes on the way to a tab or a menu, so opening is not immediate and a brief slip
+ * off the edge does not close it. Elsewhere it opens and closes at once, as it always has.
+ */
+export function islandHoverDelays(userAgent?: string): { open: number; close: number } {
+  return isWindows(userAgent) ? { open: 450, close: 250 } : { open: 0, close: 0 };
+}
+
 /** The kind of desktop session the shell runs in, as `session_kind` in the Rust shell reads it. */
 export type SessionKind = "wayland" | "x11" | "other";
 
