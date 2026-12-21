@@ -77,6 +77,8 @@ export class Tray {
     const { Menu } = await import("@tauri-apps/api/menu");
     const { defaultWindowIcon } = await import("@tauri-apps/api/app");
 
+    // A page that reloads (as in development) must not leave its old icon behind or fail to make a new one.
+    await (await TrayIcon.getById("namaz").catch(() => null))?.close().catch(() => {});
     const image = await defaultWindowIcon();
     if (image) {
       const size = await image.size();
@@ -153,8 +155,8 @@ export class Tray {
       context.fillText(text, size / 2, size / 2 + 2, size - 12);
       const data = context.getImageData(0, 0, size, size);
       await this.icon.setIcon(await Image.new(new Uint8Array(data.data.buffer), size, size));
-    } catch {
-      // The tooltip still says what is happening.
+    } catch (error) {
+      console.warn("namaz: could not draw the tray icon", error);
     }
   }
 
