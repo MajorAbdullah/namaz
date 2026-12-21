@@ -18,6 +18,8 @@ describe("the shell's configuration", () => {
       .map((entry: string | { identifier: string }) => (typeof entry === "string" ? entry : entry.identifier));
     for (const needed of [
       "core:tray:default",
+      // The tray icon is made from the app's own icon; without this the engine stops before it starts.
+      "core:app:allow-default-window-icon",
       "core:webview:allow-create-webview-window",
       "core:window:allow-set-fullscreen",
       "core:window:allow-destroy",
