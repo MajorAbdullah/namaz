@@ -15,7 +15,10 @@ export const SHAPES: { id: IslandShape; label: string }[] = [
   { id: "circle", label: "Circle" },
   { id: "squircle", label: "Rounded square" },
   { id: "tall", label: "Tall pill" },
-  { id: "clock", label: "Analogue clock" },
+  { id: "clock", label: "Analogue clock: classic" },
+  { id: "clockBold", label: "Analogue clock: bold hands" },
+  { id: "clockRing", label: "Analogue clock: ring" },
+  { id: "clockOpen", label: "Analogue clock: open ring" },
 ];
 
 /** The entries of the menu, apart from how they are drawn, so they can be checked without a window. */

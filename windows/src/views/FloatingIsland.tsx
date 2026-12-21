@@ -218,7 +218,7 @@ export function FloatingIsland() {
         offset={offset}
         panelTop={panelTop}
         placing={placing}
-        clock={shape === "clock" ? clockHands(now, snapshot!.timeZone) : undefined}
+        clock={shape.startsWith("clock") ? clockHands(now, snapshot!.timeZone) : undefined}
         onPrayed={(event: PrayerEvent) => sendCommand({ type: "setPrayed", prayed: true, event })}
         onStop={() => sendCommand({ type: "stopAlarm" })}
       />

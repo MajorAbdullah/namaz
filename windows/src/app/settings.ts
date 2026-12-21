@@ -29,7 +29,7 @@ export type AlarmSound =
 export type LocationMode = "automatic" | "manual";
 export type WidgetLayout = "island" | "compact" | "list";
 /** Windows: how the closed island looks. */
-export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock";
+export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock" | "clockBold" | "clockRing" | "clockOpen";
 export type MenuBarStyle = "nextPrayer" | "countdown" | "iconOnly";
 export type ClockStyle = "system" | "twelveHour" | "twentyFourHour";
 
@@ -203,7 +203,7 @@ export function readSettings(saved: unknown, timeZone: string): AppSettings {
   read("widgetFloatsOnTop", isBoolean);
   read("islandStaysOnTop", isBoolean);
   read("islandClickThrough", isBoolean);
-  read("islandShape", oneOf(["capsule", "circle", "squircle", "tall", "clock"] as const));
+  read("islandShape", oneOf(["capsule", "circle", "squircle", "tall", "clock", "clockBold", "clockRing", "clockOpen"] as const));
   read("warningToasts", isBoolean);
   read("menuBarStyle", oneOf(["nextPrayer", "countdown", "iconOnly"] as const));
   read("clockStyle", oneOf(["system", "twelveHour", "twentyFourHour"] as const));

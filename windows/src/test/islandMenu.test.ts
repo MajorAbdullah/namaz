@@ -34,13 +34,13 @@ describe("the island's right-click menu", () => {
 describe("the island's shapes", () => {
   it("are different sizes on Windows; the circle, square and clock are as wide as they are tall, the tall pill is not", () => {
     const sizes = Object.fromEntries(
-      (["capsule", "circle", "squircle", "tall", "clock"] as const).map((shape) => {
+      (["capsule", "circle", "squircle", "tall", "clock", "clockBold", "clockRing", "clockOpen"] as const).map((shape) => {
         setIslandShape(shape);
         return [shape, islandCollapsedSize(WIN)];
       }),
     );
     setIslandShape("capsule");
-    for (const round of ["circle", "squircle", "clock"]) expect(sizes[round].width).toBe(sizes[round].height);
+    for (const round of ["circle", "squircle", "clock", "clockBold", "clockRing", "clockOpen"]) expect(sizes[round].width).toBe(sizes[round].height);
     expect(sizes.tall.height).toBeGreaterThan(sizes.tall.width);
     expect(sizes.capsule.height).toBeLessThan(sizes.circle.height);
     // Each fits inside the window the island lives in, even beside the open island's size.

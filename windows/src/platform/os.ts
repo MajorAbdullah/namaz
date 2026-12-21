@@ -18,7 +18,7 @@ export function islandIsMovable(userAgent?: string): boolean {
   return isLinux(userAgent) || isWindows(userAgent);
 }
 
-export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock";
+export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock" | "clockBold" | "clockRing" | "clockOpen";
 
 const SHAPE_SIZES: Record<IslandShape, { width: number; height: number }> = {
   capsule: { width: 168, height: 28 },
@@ -26,6 +26,9 @@ const SHAPE_SIZES: Record<IslandShape, { width: number; height: number }> = {
   squircle: { width: 92, height: 92 },
   tall: { width: 72, height: 116 },
   clock: { width: 100, height: 100 },
+  clockBold: { width: 100, height: 100 },
+  clockRing: { width: 100, height: 100 },
+  clockOpen: { width: 100, height: 100 },
 };
 
 let shape: IslandShape = "capsule";
