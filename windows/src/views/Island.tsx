@@ -2,6 +2,7 @@ import { type CardContent } from "../app";
 import { type PrayerEvent, prayerName } from "../core";
 import { PrayedButton, ProgressBar, StopButton, TimesStrip, breatheClass } from "./Card";
 import { Icon, prayerIcon } from "./icons";
+import { islandCollapsedSize, isWindows } from "../platform/os";
 import { Countdown } from "../app";
 import { skyTheme, urgencyColor, urgencyIcon } from "./theme";
 
@@ -16,11 +17,14 @@ export const ISLAND = {
   gap: 6,
 } as const;
 
+/** The height of the bar across the top of the open island, which the details sit under. */
+const OPEN_BAR_HEIGHT = 30;
+
 export function islandSize(expanded: boolean, ringing: boolean) {
-  if (!expanded) return ISLAND.collapsed;
+  if (!expanded) return islandCollapsedSize();
   return {
     width: ISLAND.expandedWidth,
-    height: ISLAND.collapsed.height + (ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight),
+    height: OPEN_BAR_HEIGHT + (ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight),
   };
 }
 
@@ -35,23 +39,33 @@ export function IslandContent({
   expanded,
   onPrayed = () => {},
   onStop = () => {},
+  offset,
 }: {
   content: CardContent;
   expanded: boolean;
   onPrayed?: (event: PrayerEvent) => void;
   onStop?: () => void;
+  /** Windows: where the closed island sits within its window, when the window had to be moved back onto the screen. */
+  offset?: { x: number; y: number };
 }) {
   const ringing = content.headline.kind === "ringing";
   const size = islandSize(expanded, ringing);
   /** The colour of the part of the day, or of the warning while there is one. */
   const accent = urgencyColor(content.urgency) ?? skyTheme(content.period).glow;
   const warning = content.warning !== null;
+  /** Windows: closed, it is a small capsule. */
+  const capsule = isWindows() && !expanded;
   const next = content.rows.find((row) => row.state === "next");
 
   return (
     <div
-      class={`island ${expanded ? "island-open" : ""}`}
-      style={{ width: `${size.width}px`, height: `${size.height}px` }}
+      class={`island ${expanded ? "island-open" : ""} ${capsule ? "island-capsule" : ""}`}
+      style={{
+        width: `${size.width}px`,
+        height: `${size.height}px`,
+        // Closed, it stays where it was in a window that had to move; open, it fills the window.
+        ...(offset ? { margin: expanded ? "0" : `${offset.y}px 0 0 ${offset.x}px` } : {}),
+      }}
     >
       {urgencyColor(content.urgency) && (
         // Light spilling from under the island, in the colour of the time left.

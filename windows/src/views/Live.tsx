@@ -37,6 +37,8 @@ export function IslandWindow() {
   const [hovering, setHovering] = useState(false);
   const [peeking, setPeeking] = useState(false);
   const [open, setOpen] = useState(false);
+  // Windows: where the closed island sits in a window that was pushed back onto the screen.
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
   const previousUrgency = useRef<Urgency>(Urgency.calm);
   const shrink = useRef<ReturnType<typeof setTimeout>>();
   const pressedAt = useRef<{ x: number; y: number } | null>(null);
@@ -106,6 +108,7 @@ export function IslandWindow() {
       // Make room first, then let the island grow into it.
       const size = islandSize(true, ringing);
       void placeIsland(size.width, size.height, ISLAND.gap)
+        .then((placed) => placed && setOffset(placed))
         .catch(() => {})
         .finally(() => setOpen(true));
     } else if (open) {
@@ -114,11 +117,15 @@ export function IslandWindow() {
       // not left covering what is beneath it.
       shrink.current = setTimeout(() => {
         const size = islandSize(false, false);
-        void placeIsland(size.width, size.height, ISLAND.gap);
+        void placeIsland(size.width, size.height, ISLAND.gap)
+          .then((placed) => placed && setOffset(placed))
+          .catch(() => {});
       }, 450);
     } else {
       const size = islandSize(false, false);
-      void placeIsland(size.width, size.height, ISLAND.gap);
+      void placeIsland(size.width, size.height, ISLAND.gap)
+        .then((placed) => placed && setOffset(placed))
+        .catch(() => {});
     }
     return () => shrink.current && clearTimeout(shrink.current);
   }, [wantOpen, ringing]);
@@ -163,6 +170,7 @@ export function IslandWindow() {
       <IslandContent
         content={content}
         expanded={open}
+        offset={isWindows() ? offset : undefined}
         onPrayed={(event) => send({ type: "setPrayed", prayed: true, event })}
         onStop={() => send({ type: "stopAlarm" })}
       />

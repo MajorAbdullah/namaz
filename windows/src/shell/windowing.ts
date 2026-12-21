@@ -1,4 +1,4 @@
-import { islandIsMovable, sessionKind, shouldPosition } from "../platform/os";
+import { islandCollapsedSize, islandIsMovable, isWindows, sessionKind, shouldPosition } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 
 /**
@@ -82,6 +82,22 @@ interface Box {
   height: number;
 }
 
+/** Moves `box` the least it takes to lie wholly inside `area` (a box larger than the area is aligned to its top-left). */
+export function fitInside(box: Box, area: Box): { x: number; y: number } {
+  const x = Math.min(Math.max(box.x, area.x), area.x + area.width - box.width);
+  const y = Math.min(Math.max(box.y, area.y), area.y + area.height - box.height);
+  return { x: Math.max(x, area.x), y: Math.max(y, area.y) };
+}
+
+/**
+ * Where the closed island sits inside its window once the window has been pushed back onto the
+ * screen: the pill stays exactly where the user put it, and the open island grows out of it
+ * towards the room there is. Zero when the window was not moved.
+ */
+export function pillOffset(pillTopLeft: { x: number; y: number }, windowTopLeft: { x: number; y: number }): { x: number; y: number } {
+  return { x: Math.round(pillTopLeft.x - windowTopLeft.x), y: Math.round(pillTopLeft.y - windowTopLeft.y) };
+}
+
 /**
  * Where the island's top-left goes: under the point the user dragged it to (horizontal centre and
  * top edge are saved, so a change of width keeps it centred there), or top centre when nothing
@@ -145,12 +161,20 @@ export async function dragIsland(): Promise<void> {
 
 /**
  * Like placeTopCenter, but on Linux and Windows the island stays where the user dragged it. Mac
- * keeps the fixed top-centre spot. The anchor is
- * kept in logical pixels, which assumes the screens share one scale factor.
+ * keeps the fixed top-centre spot. The anchor is kept in logical pixels, which assumes the screens
+ * share one scale factor.
+ *
+ * On Windows an island that opens near an edge or corner is pushed back inside that screen, and
+ * the answer says where the closed island then sits within its window (null: nothing to say, as
+ * when the window was left alone mid-drag), so the page can keep it where it was and let it grow
+ * towards the room there is.
  */
-export async function placeIsland(width: number, height: number, gap: number): Promise<void> {
-  if (!isTauri) return;
-  if (!islandIsMovable()) return placeTopCenter(width, height, gap);
+export async function placeIsland(width: number, height: number, gap: number): Promise<{ x: number; y: number } | null> {
+  if (!isTauri) return null;
+  if (!islandIsMovable()) {
+    await placeTopCenter(width, height, gap);
+    return null;
+  }
   const { getCurrentWindow, LogicalPosition, LogicalSize, availableMonitors } = await api();
   const window = getCurrentWindow();
   clearTimeout(settleTimer);
@@ -163,7 +187,16 @@ export async function placeIsland(width: number, height: number, gap: number): P
   const bounds = dragging ? null : await primaryArea();
   const saved = readAnchor();
   const onScreen = saved && bounds ? await isReachable(saved.x - width / 2, saved.y, width, height, availableMonitors) : false;
-  const target = bounds ? islandTopLeft(saved, width, gap, bounds, onScreen) : null;
+  let target = bounds ? islandTopLeft(saved, width, gap, bounds, onScreen) : null;
+  let offset: { x: number; y: number } | null = dragging ? null : { x: 0, y: 0 };
+  if (isWindows() && target && bounds) {
+    // Keep the whole window on the screen the island is on, not the main one by default.
+    const screen = (await containingArea(target.x + width / 2, target.y, availableMonitors)) ?? bounds;
+    const fitted = fitInside({ x: target.x, y: target.y, width, height }, screen);
+    const pill = islandCollapsedSize();
+    if (width > pill.width) offset = pillOffset({ x: target.x + (width - pill.width) / 2, y: target.y }, fitted);
+    target = fitted;
+  }
   const position = bounds && target && shouldPosition(await sessionKind()) ? { x: Math.round(target.x), y: Math.round(target.y) } : null;
   // Marked before resizing too, since a resize can also be reported as a move. The window turns
   // logical pixels into physical ones with the scale of the monitor it is on, not the primary's.
@@ -173,6 +206,7 @@ export async function placeIsland(width: number, height: number, gap: number): P
   }
   await window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)));
   if (position) await window.setPosition(new LogicalPosition(position.x, position.y));
+  return offset;
 }
 
 /** Forgets where the user left the island, so it goes back to the top centre of the main screen. */
@@ -250,6 +284,19 @@ export async function placeWidget(width: number, height: number): Promise<void> 
   if (target && shouldPosition(await sessionKind())) await window.setPosition(new LogicalPosition(Math.round(target.x), Math.round(target.y)));
 }
 
+/** The usable part of whichever monitor holds the point, in logical pixels. */
+async function containingArea(
+  x: number,
+  y: number,
+  availableMonitors: () => Promise<Parameters<typeof area>[0][]>,
+): Promise<Area | null> {
+  for (const monitor of await availableMonitors()) {
+    const a = area(monitor);
+    if (x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height) return a;
+  }
+  return null;
+}
+
 async function isReachable(
   x: number,
   y: number,
@@ -261,7 +308,9 @@ async function isReachable(
     const a = area(monitor);
     const shownWidth = Math.min(x + width, a.x + a.width) - Math.max(x, a.x);
     const shownHeight = Math.min(y + height, a.y + a.height) - Math.max(y, a.y);
-    if (shownWidth >= 80 && shownHeight >= 40) return true;
+    // Enough showing to find and grab, but never more than the window is: the closed island is
+    // only 28 pixels tall and must not count as lost for being shorter than a card.
+    if (shownWidth >= Math.min(80, width) && shownHeight >= Math.min(40, height)) return true;
   }
   return false;
 }

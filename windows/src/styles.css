@@ -405,10 +405,18 @@ button {
   overflow: hidden;
   border-radius: 15px;
   transition: width 0.36s cubic-bezier(0.3, 0.9, 0.3, 1), height 0.36s cubic-bezier(0.3, 0.9, 0.3, 1),
-    border-radius 0.36s;
+    margin 0.36s cubic-bezier(0.3, 0.9, 0.3, 1), border-radius 0.36s;
 }
 .island-open {
   border-radius: 22px;
+}
+/* Windows, closed: a small capsule. */
+.island-capsule {
+  border-radius: 14px;
+}
+.island-capsule .island-bar {
+  height: 28px;
+  padding: 0 12px;
 }
 .island-glow {
   position: absolute;

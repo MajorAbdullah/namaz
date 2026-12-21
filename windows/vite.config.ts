@@ -5,7 +5,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [preact()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  // Rust's build folder is not the pages' business; watching it breaks on locked files.
+  server: { port: 1420, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
   build: { target: "chrome105", outDir: "dist", emptyOutDir: true },
   test: { include: ["src/**/*.test.ts"], environment: "node" },
 });

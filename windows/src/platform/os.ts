@@ -18,6 +18,11 @@ export function islandIsMovable(userAgent?: string): boolean {
   return isLinux(userAgent) || isWindows(userAgent);
 }
 
+/** The closed island: a small capsule on Windows, which has no notch to blend with, and the wide pill elsewhere. */
+export function islandCollapsedSize(userAgent?: string): { width: number; height: number } {
+  return isWindows(userAgent) ? { width: 168, height: 28 } : { width: 224, height: 30 };
+}
+
 /**
  * How long the pointer must rest on the island before it opens, and how long it may be away before
  * it closes again. On Windows the island hangs over the top of other apps' windows, where the
