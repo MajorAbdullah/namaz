@@ -30,8 +30,6 @@ export type LocationMode = "automatic" | "manual";
 export type WidgetLayout = "island" | "compact" | "list";
 /** Windows: how the closed island looks. */
 export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock" | "clockBold" | "clockRing" | "clockOpen";
-/** Windows: where the widget lives: on the screen as the island, in the tray (details on hover, alarms expand beside it), or only in the notification panel. */
-export type WidgetHome = "screen" | "tray" | "notifications";
 export type MenuBarStyle = "nextPrayer" | "countdown" | "iconOnly";
 export type ClockStyle = "system" | "twelveHour" | "twentyFourHour";
 
@@ -71,7 +69,6 @@ export interface AppSettings {
   islandClickThrough: boolean;
   /** Windows: the closed island as a capsule with the prayer and countdown, or one of the stacked shapes: icon, time left and prayer, one above the other. */
   islandShape: IslandShape;
-  widgetHome: WidgetHome;
   /** Windows: also post a toast, which stays in the notification panel, as a prayer's time runs out. */
   warningToasts: boolean;
   menuBarStyle: MenuBarStyle;
@@ -100,7 +97,6 @@ export function defaultSettings(timeZone: string): AppSettings {
     islandStaysOnTop: true,
     islandClickThrough: false,
     islandShape: "capsule",
-    widgetHome: "screen",
     warningToasts: true,
     menuBarStyle: "nextPrayer",
     clockStyle: "system",
@@ -207,7 +203,6 @@ export function readSettings(saved: unknown, timeZone: string): AppSettings {
   read("widgetFloatsOnTop", isBoolean);
   read("islandStaysOnTop", isBoolean);
   read("islandClickThrough", isBoolean);
-  read("widgetHome", oneOf(["screen", "tray", "notifications"] as const));
   read("islandShape", oneOf(["capsule", "circle", "squircle", "tall", "clock", "clockBold", "clockRing", "clockOpen"] as const));
   read("warningToasts", isBoolean);
   read("menuBarStyle", oneOf(["nextPrayer", "countdown", "iconOnly"] as const));

@@ -65,69 +65,6 @@ export async function monitorBounds(): Promise<{ x: number; y: number; width: nu
   }));
 }
 
-/** The taskbar as a strip of the main monitor, in logical pixels, found from what the work area leaves out. */
-export interface Strip {
-  edge: "bottom" | "top" | "none";
-  y: number;
-  height: number;
-  left: number;
-  right: number;
-}
-
-export function stripOf(
-  monitor: { position: { x: number; y: number }; size: { width: number; height: number } },
-  work: { position: { x: number; y: number }; size: { width: number; height: number } },
-  scale: number,
-): Strip {
-  const left = monitor.position.x / scale;
-  const right = (monitor.position.x + monitor.size.width) / scale;
-  const sideways = work.position.x !== monitor.position.x || work.size.width !== monitor.size.width;
-  const below = monitor.position.y + monitor.size.height - (work.position.y + work.size.height);
-  const above = work.position.y - monitor.position.y;
-  if (!sideways && below > 0) return { edge: "bottom", y: (monitor.position.y + monitor.size.height - below) / scale, height: below / scale, left, right };
-  if (!sideways && above > 0) return { edge: "top", y: monitor.position.y / scale, height: above / scale, left, right };
-  return { edge: "none", y: 0, height: 0, left, right };
-}
-
-/** Finds the taskbar on the main monitor. */
-export async function primaryStrip(): Promise<Strip | null> {
-  if (!isTauri) return null;
-  const { primaryMonitor } = await api();
-  const monitor = await primaryMonitor();
-  if (!monitor) return null;
-  const work = (monitor as { workArea?: { position: { x: number; y: number }; size: { width: number; height: number } } }).workArea ?? { position: monitor.position, size: monitor.size };
-  return stripOf(monitor, work, monitor.scaleFactor);
-}
-
-/**
- * Where the alarm banner opens on Windows. For the tray it expands out beside the tray, which is
- * at the right of the taskbar: in the bottom right corner of the free area, or the top right when
- * the taskbar runs along the top. For the notification panel it comes out of the middle of the
- * left edge.
- */
-export function bannerSpot(home: "screen" | "tray" | "notifications", area: Box, width: number, height: number, taskbarEdge: "bottom" | "top" | "none" = "bottom"): { x: number; y: number } {
-  const margin = 12;
-  if (home === "tray") {
-    const y = taskbarEdge === "top" ? area.y + margin : area.y + area.height - height - margin;
-    return { x: area.x + area.width - width - margin, y };
-  }
-  if (home === "notifications") return { x: area.x + margin, y: area.y + Math.round((area.height - height) / 2) };
-  return { x: area.x + Math.round((area.width - width) / 2), y: area.y + 12 };
-}
-
-/** Puts the banner where `bannerSpot` says, on the main screen. */
-export async function placeBanner(home: "screen" | "tray" | "notifications", width: number, height: number): Promise<void> {
-  if (!isTauri) return;
-  const { getCurrentWindow, LogicalPosition, LogicalSize } = await api();
-  const bounds = await primaryArea();
-  const window = getCurrentWindow();
-  await window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)));
-  if (bounds && shouldPosition(await sessionKind())) {
-    const spot = bannerSpot(home, bounds, width, height, (await primaryStrip())?.edge);
-    await window.setPosition(new LogicalPosition(spot.x, spot.y));
-  }
-}
-
 /** Puts this window at the top centre of the main screen, hanging `gap` below its top edge. */
 export async function placeTopCenter(width: number, height: number, gap: number): Promise<void> {
   if (!isTauri) return;

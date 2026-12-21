@@ -6,7 +6,7 @@ import { islandCollapsedSize, setIslandShape } from "../platform/os";
 const WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
 
-const actions = () => ({ setShape: vi.fn(), setStaysOnTop: vi.fn(), moveToTopCentre: vi.fn(), setHome: vi.fn(), openSettings: vi.fn(), close: vi.fn() });
+const actions = () => ({ setShape: vi.fn(), setStaysOnTop: vi.fn(), moveToTopCentre: vi.fn(), openSettings: vi.fn(), close: vi.fn() });
 
 describe("the island's right-click menu", () => {
   it("offers every shape, with the one in use ticked", () => {
@@ -22,10 +22,6 @@ describe("the island's right-click menu", () => {
     expect(fake.setShape).toHaveBeenCalledWith("squircle");
     entries.onTop.action();
     expect(fake.setStaysOnTop).toHaveBeenCalledWith(false);
-    entries.toTray.action();
-    entries.toNotifications.action();
-    expect(fake.setHome).toHaveBeenNthCalledWith(1, "tray");
-    expect(fake.setHome).toHaveBeenNthCalledWith(2, "notifications");
     entries.reset.action();
     entries.settings.action();
     entries.close.action();

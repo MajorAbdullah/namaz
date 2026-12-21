@@ -7,7 +7,6 @@ import {
   type MenuBarStyle,
   type Snapshot,
   type IslandShape,
-  type WidgetHome,
   type WidgetLayout,
   currentPlace,
 } from "../app";
@@ -180,19 +179,6 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
           </select>
         </Field>
         <Toggle label="Show the widget" checked={settings.showsWidget} onChange={(on) => actions.patch({ showsWidget: on })} />
-        {isWindows() && (
-          <Field label="Where it lives" disabled={!settings.showsWidget}>
-            <select
-              value={settings.widgetHome}
-              disabled={!settings.showsWidget}
-              onChange={(event) => actions.patch({ widgetHome: event.currentTarget.value as WidgetHome })}
-            >
-              <option value="screen">On the screen</option>
-              <option value="tray">In the tray: hover the icon for details, alarms pop out beside it</option>
-              <option value="notifications">Only in notifications: nothing on the screen</option>
-            </select>
-          </Field>
-        )}
         <Field label="Widget style" disabled={!settings.showsWidget}>
           <select
             value={settings.widgetLayout}

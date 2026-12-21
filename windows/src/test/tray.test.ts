@@ -105,16 +105,3 @@ describe("where the popover opens from the tray menu", () => {
   });
 });
 
-describe("the tray menu's way back to the widget", () => {
-  const actions = { togglePopover() {}, openSettings() {}, toggleWidget() {}, quit() {} };
-
-  it("offers where the widget lives only when the app can say", () => {
-    expect(buildMenuItems(false, actions, "", () => {}).map((entry) => ("id" in entry ? entry.id : ""))).not.toContain("home-screen");
-    const calls: string[] = [];
-    const items = buildMenuItems(false, { ...actions, setHome: (home) => calls.push(home) }, "", () => {});
-    for (const id of ["home-screen", "home-tray", "home-notifications"]) {
-      (items.find((entry) => "id" in entry && entry.id === id) as { action: () => void }).action();
-    }
-    expect(calls).toEqual(["screen", "tray", "notifications"]);
-  });
-});

@@ -10,17 +10,14 @@ export function AlarmBanner({
   detail,
   period,
   onStop,
-  motion,
 }: {
   title: string;
   detail: string;
   period: Prayer | null;
   onStop: () => void;
-  /** Windows: "left" opens out of the left edge, "bottom" rises out of a taskbar below, "top" drops out of one above, "wait" is not shown yet. */
-  motion?: "left" | "bottom" | "top" | "wait";
 }) {
   return (
-    <div class={`banner ${motion ? `banner-${motion}` : ""}`} style={{ width: `${BANNER_WIDTH}px` }}>
+    <div class="banner" style={{ width: `${BANNER_WIDTH}px` }}>
       <SkyBackground period={period} />
       <div class="banner-body">
         <span class="banner-icon ring-bell">
