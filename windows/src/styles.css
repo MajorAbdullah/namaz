@@ -426,10 +426,7 @@ button {
 }
 /* Windows, closed, the stacked shapes: icon, time left and prayer one above the other. */
 .island-shape-circle,
-.island-shape-clock,
-.island-shape-clockBold,
-.island-shape-clockRing,
-.island-shape-clockOpen {
+.island-shape-clock {
   border-radius: 50%;
 }
 .island-shape-squircle {
@@ -471,10 +468,7 @@ button {
   filter: drop-shadow(0 0 3px #000);
 }
 /* A soft dark patch behind the writing, so the needles never cut through the digits. */
-.island-shape-clock .island-stack::before,
-.island-shape-clockBold .island-stack::before,
-.island-shape-clockRing .island-stack::before,
-.island-shape-clockOpen .island-stack::before {
+.island-shape-clock .island-stack::before {
   content: "";
   position: absolute;
   left: 50%;
@@ -485,10 +479,7 @@ button {
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0));
   z-index: -1;
 }
-.island-shape-clock .island-stack,
-.island-shape-clockBold .island-stack,
-.island-shape-clockRing .island-stack,
-.island-shape-clockOpen .island-stack {
+.island-shape-clock .island-stack {
   isolation: isolate;
 }
 .island-clock {

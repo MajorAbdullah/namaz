@@ -218,11 +218,27 @@ export async function placeIsland(
   const dragging = sinceDrag < ISLAND_SETTLE_MS;
   if (dragging) settleTimer = setTimeout(() => void placeIsland(width, height, gap).catch(() => {}), ISLAND_SETTLE_MS - sinceDrag);
   const bounds = dragging ? null : await primaryArea();
-  const saved = readAnchor();
-  // Whether the island can still be found is a matter of the closed island, which is what the saved
-  // point is, not of the window it opens into: that may reach past the bottom of the screen.
+  let saved = readAnchor();
+  // The closed island, which is what the saved point is, must lie wholly on a screen: it is the
+  // closed island that is grabbed, and the window it opens into may reach past the bottom edge.
+  // One left off screen, or half of it, is pulled back to the nearest screen.
   const pill = isWindows() ? islandCollapsedSize() : { width, height };
-  const onScreen = saved && bounds ? await isReachable(saved.x - pill.width / 2, saved.y, pill.width, pill.height, availableMonitors) : false;
+  if (saved && bounds) {
+    const screen = await nearestArea(saved.x, saved.y + pill.height / 2, availableMonitors);
+    if (screen) {
+      const fitted = fitInside({ x: saved.x - pill.width / 2, y: saved.y, width: pill.width, height: pill.height }, screen);
+      const kept = { x: fitted.x + pill.width / 2, y: fitted.y };
+      if (Math.abs(kept.x - saved.x) > 0.5 || Math.abs(kept.y - saved.y) > 0.5) {
+        saved = kept;
+        try {
+          localStorage.setItem("islandAnchor", JSON.stringify(kept));
+        } catch {
+          // The island is still put right for now.
+        }
+      }
+    }
+  }
+  const onScreen = saved !== null && bounds !== null;
   let target = bounds ? islandTopLeft(saved, width, gap, bounds, onScreen) : null;
   let offset: { x: number; y: number } | null = dragging ? null : { x: 0, y: 0 };
   if (isWindows() && target && bounds) {
@@ -328,9 +344,23 @@ export async function rememberIslandPosition(): Promise<() => void> {
       // Dragged open, the island's place is that of the closed island inside the window.
       const pill = islandCollapsedSize();
       const open = isWindows() && islandOffset !== null && size.width / scale > pill.width + 1;
+      let at = { x: payload.x / scale, y: payload.y / scale };
+      // The island never leaves the screen, not even while it is being dragged: whatever goes
+      // past an edge is put back at once.
+      const box = open
+        ? { x: at.x + islandOffset!.x, y: at.y + islandOffset!.y, width: pill.width, height: pill.height }
+        : { x: at.x, y: at.y, width: size.width / scale, height: size.height / scale };
+      const push = await pushBackOnScreen(box);
+      if (move !== latest) return;
+      if (Math.abs(push.dx) > 0.5 || Math.abs(push.dy) > 0.5) {
+        at = { x: at.x + push.dx, y: at.y + push.dy };
+        const { LogicalPosition } = await api();
+        islandTargets.push({ x: Math.round(at.x * scale), y: Math.round(at.y * scale), at: Date.now() });
+        await window.setPosition(new LogicalPosition(Math.round(at.x), Math.round(at.y)));
+      }
       const anchor = open
-        ? { x: payload.x / scale + islandOffset!.x + pill.width / 2, y: payload.y / scale + islandOffset!.y }
-        : { x: payload.x / scale + size.width / scale / 2, y: payload.y / scale };
+        ? { x: at.x + islandOffset!.x + pill.width / 2, y: at.y + islandOffset!.y }
+        : { x: at.x + size.width / scale / 2, y: at.y };
       localStorage.setItem("islandAnchor", JSON.stringify(anchor));
     } catch {
       // Not saving one move only means the island comes back to the previous spot.
@@ -348,12 +378,48 @@ export async function placeWidget(width: number, height: number): Promise<void> 
   let target: { x: number; y: number } | null = null;
   try {
     const saved = JSON.parse(localStorage.getItem("widgetTopLeft") ?? "null") as { x: number; y: number } | null;
-    if (saved && (await isReachable(saved.x, saved.y, width, height, availableMonitors))) target = saved;
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+      // Wholly on the nearest screen, however it was left.
+      const screen = await nearestArea(saved.x + width / 2, saved.y + height / 2, availableMonitors);
+      target = screen ? fitInside({ x: saved.x, y: saved.y, width, height }, screen) : null;
+    }
   } catch {
     // An unreadable saved position is the same as none.
   }
   if (!target && bounds) target = { x: bounds.x + bounds.width - width - 24, y: bounds.y + 24 };
   if (target && shouldPosition(await sessionKind())) await window.setPosition(new LogicalPosition(Math.round(target.x), Math.round(target.y)));
+}
+
+/**
+ * The usable part of the monitor nearest the point (the one holding it, when one does), so a thing
+ * that has been dragged beyond every screen is pulled back to the closest one.
+ */
+async function nearestArea(
+  x: number,
+  y: number,
+  availableMonitors: () => Promise<Parameters<typeof area>[0][]>,
+): Promise<Area | null> {
+  let best: Area | null = null;
+  let bestDistance = Infinity;
+  for (const monitor of await availableMonitors()) {
+    const a = area(monitor);
+    const distance = Math.hypot(Math.max(a.x - x, 0, x - (a.x + a.width)), Math.max(a.y - y, 0, y - (a.y + a.height)));
+    if (distance < bestDistance) {
+      best = a;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/** How far `box` must move (logical pixels) to lie wholly on the usable screen nearest it. Zero when it already does. */
+export async function pushBackOnScreen(box: Box): Promise<{ dx: number; dy: number }> {
+  if (!isTauri) return { dx: 0, dy: 0 };
+  const { availableMonitors } = await api();
+  const screen = await nearestArea(box.x + box.width / 2, box.y + box.height / 2, availableMonitors);
+  if (!screen) return { dx: 0, dy: 0 };
+  const fitted = fitInside(box, screen);
+  return { dx: fitted.x - box.x, dy: fitted.y - box.y };
 }
 
 /** The usable part of whichever monitor holds the point, in logical pixels. */
@@ -369,32 +435,25 @@ async function containingArea(
   return null;
 }
 
-async function isReachable(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  availableMonitors: () => Promise<Parameters<typeof area>[0][]>,
-): Promise<boolean> {
-  for (const monitor of await availableMonitors()) {
-    const a = area(monitor);
-    const shownWidth = Math.min(x + width, a.x + a.width) - Math.max(x, a.x);
-    const shownHeight = Math.min(y + height, a.y + a.height) - Math.max(y, a.y);
-    // Enough showing to find and grab, but never more than the window is: the closed island is
-    // only 28 pixels tall and must not count as lost for being shorter than a card.
-    if (shownWidth >= Math.min(80, width) && shownHeight >= Math.min(40, height)) return true;
-  }
-  return false;
-}
-
 /** Remembers where the user drags the desktop card. */
 export async function rememberWidgetPosition(): Promise<() => void> {
   if (!isTauri) return () => {};
   const { getCurrentWindow } = await api();
   const window = getCurrentWindow();
+  let latest = 0;
   return window.onMoved(async ({ payload }) => {
-    const scale = await window.scaleFactor();
-    localStorage.setItem("widgetTopLeft", JSON.stringify({ x: payload.x / scale, y: payload.y / scale }));
+    const move = ++latest;
+    const [scale, size] = await Promise.all([window.scaleFactor(), window.outerSize()]);
+    let at = { x: payload.x / scale, y: payload.y / scale };
+    // The card never leaves the screen, even while being dragged.
+    const push = await pushBackOnScreen({ x: at.x, y: at.y, width: size.width / scale, height: size.height / scale });
+    if (move !== latest) return;
+    if (Math.abs(push.dx) > 0.5 || Math.abs(push.dy) > 0.5) {
+      at = { x: at.x + push.dx, y: at.y + push.dy };
+      const { LogicalPosition } = await api();
+      await window.setPosition(new LogicalPosition(Math.round(at.x), Math.round(at.y)));
+    }
+    localStorage.setItem("widgetTopLeft", JSON.stringify(at));
   });
 }
 

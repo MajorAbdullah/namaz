@@ -34,13 +34,13 @@ describe("the island's right-click menu", () => {
 describe("the island's shapes", () => {
   it("are different sizes on Windows; the circle, square and clock are as wide as they are tall, the tall pill is not", () => {
     const sizes = Object.fromEntries(
-      (["capsule", "circle", "squircle", "tall", "clock", "clockBold", "clockRing", "clockOpen"] as const).map((shape) => {
+      (["capsule", "circle", "squircle", "tall", "clock"] as const).map((shape) => {
         setIslandShape(shape);
         return [shape, islandCollapsedSize(WIN)];
       }),
     );
     setIslandShape("capsule");
-    for (const round of ["circle", "squircle", "clock", "clockBold", "clockRing", "clockOpen"]) expect(sizes[round].width).toBe(sizes[round].height);
+    for (const round of ["circle", "squircle", "clock"]) expect(sizes[round].width).toBe(sizes[round].height);
     expect(sizes.tall.height).toBeGreaterThan(sizes.tall.width);
     expect(sizes.capsule.height).toBeLessThan(sizes.circle.height);
     // Each fits inside the window the island lives in, even beside the open island's size.
@@ -58,6 +58,8 @@ describe("the island's shapes", () => {
     expect(readSettings({ islandShape: "triangle" }, "Asia/Karachi").islandShape).toBe("capsule");
     expect(readSettings({ islandShape: "circle" }, "Asia/Karachi").islandShape).toBe("circle");
     // The small capsule is gone; a saved one falls back to the capsule.
+    // Any of the clock designs that were dropped becomes the one that is left.
+    expect(readSettings({ islandShape: "clockRing" }, "Asia/Karachi").islandShape).toBe("clock");
     expect(readSettings({ islandShape: "compact" }, "Asia/Karachi").islandShape).toBe("capsule");
   });
 });

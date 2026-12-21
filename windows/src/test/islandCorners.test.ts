@@ -172,7 +172,7 @@ describe.each([1, 1.5])("the island in the corners, at %sx scaling", (scale) => 
 
   it("saves where the closed island would be when the user drags it open", async () => {
     const { windowing, stop } = await setup(scale);
-    savePill(1800, 500); // near the right edge, so the open window has been pushed left
+    savePill(1700, 500); // near the right edge, so the open window has been pushed left
     const offset = await windowing.placeIsland(OPEN.width, OPEN.height, GAP);
     expect(offset!.x).toBeGreaterThan(0);
     await windowing.dragIsland();
@@ -180,7 +180,7 @@ describe.each([1, 1.5])("the island in the corners, at %sx scaling", (scale) => 
     state.position = { x: state.position.x - 300 * scale, y: state.position.y + 100 * scale };
     echo();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(anchor()).toEqual({ x: 1800 + PILL.width / 2 - 300, y: 600 });
+    expect(anchor()).toEqual({ x: 1700 + PILL.width / 2 - 300, y: 600 });
     stop();
   });
 
@@ -207,12 +207,48 @@ describe.each([1, 1.5])("the island in the corners, at %sx scaling", (scale) => 
   });
 });
 
-describe("a window dragged to a place nobody can reach", () => {
-  it("falls back to the top centre of the screen", async () => {
+describe("an island saved or dragged where it cannot be seen", () => {
+  it("is pulled back onto the nearest screen, wholly, when saved beyond every edge", async () => {
     const { windowing, stop } = await setup(1);
     savePill(5000, 5000);
     await windowing.placeIsland(PILL.width, PILL.height, GAP);
-    expect(rect()).toMatchObject({ x: (SCREEN.width - PILL.width) / 2, y: GAP });
+    expect(rect()).toMatchObject({ x: SCREEN.width - PILL.width, y: SCREEN.height - PILL.height });
+    expect(anchor()).toEqual({ x: SCREEN.width - PILL.width / 2, y: SCREEN.height - PILL.height });
+    stop();
+  });
+
+  it("is brought wholly inside when only half of it was showing", async () => {
+    const { windowing, stop } = await setup(1);
+    savePill(-84, 400); // half off the left edge
+    await windowing.placeIsland(OPEN.width, OPEN.height, GAP);
+    expect(rect().x).toBe(0);
+    expect(anchor()).toEqual({ x: PILL.width / 2, y: 400 });
+    stop();
+  });
+});
+
+describe.each([1, 1.5])("dragging the open window at %sx scaling", (scale) => {
+  const targets: Record<string, { x: number; y: number }> = {
+    "far past the left edge": { x: -900, y: 300 },
+    "far past the right edge": { x: 4000, y: 300 },
+    "far above the top": { x: 600, y: -700 },
+    "far below the bottom": { x: 600, y: 3000 },
+    "off the top left corner": { x: -800, y: -800 },
+    "off the bottom right corner": { x: 4000, y: 3000 },
+  };
+  it.each(Object.entries(targets))("never leaves the screen when dragged %s", async (_name, drop) => {
+    const { windowing, stop } = await setup(scale);
+    savePill(900, 400);
+    const offset = await windowing.placeIsland(OPEN.width, OPEN.height, GAP);
+    await windowing.dragIsland();
+    state.position = { x: drop.x * scale, y: drop.y * scale };
+    echo();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const window = rect();
+    expect(inside({ x: window.x + offset!.x, y: window.y + offset!.y, ...PILL }), JSON.stringify(window)).toBe(true);
+    // What is remembered is that corrected place, not where the pointer went.
+    const saved = anchor()!;
+    expect(inside({ x: saved.x - PILL.width / 2, y: saved.y, ...PILL })).toBe(true);
     stop();
   });
 });

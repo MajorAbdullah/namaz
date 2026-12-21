@@ -29,7 +29,7 @@ export type AlarmSound =
 export type LocationMode = "automatic" | "manual";
 export type WidgetLayout = "island" | "compact" | "list";
 /** Windows: how the closed island looks. */
-export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock" | "clockBold" | "clockRing" | "clockOpen";
+export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock";
 export type MenuBarStyle = "nextPrayer" | "countdown" | "iconOnly";
 export type ClockStyle = "system" | "twelveHour" | "twentyFourHour";
 
@@ -176,7 +176,9 @@ function readConfiguration(value: unknown, fallback: PrayerConfiguration): Praye
 export function readSettings(saved: unknown, timeZone: string): AppSettings {
   const settings = defaultSettings(timeZone);
   if (!isObject(saved)) return settings;
-  const source: Record<string, unknown> = saved;
+  const source: Record<string, unknown> = { ...saved };
+  // The other analogue clock designs were dropped; whichever was chosen becomes the one that is left.
+  if (["clockBold", "clockRing", "clockOpen"].includes(source.islandShape as string)) source.islandShape = "clock";
 
   function read<K extends keyof AppSettings>(key: K, valid: Guard<AppSettings[K]>) {
     const value = source[key as string];
@@ -203,7 +205,7 @@ export function readSettings(saved: unknown, timeZone: string): AppSettings {
   read("widgetFloatsOnTop", isBoolean);
   read("islandStaysOnTop", isBoolean);
   read("islandClickThrough", isBoolean);
-  read("islandShape", oneOf(["capsule", "circle", "squircle", "tall", "clock", "clockBold", "clockRing", "clockOpen"] as const));
+  read("islandShape", oneOf(["capsule", "circle", "squircle", "tall", "clock"] as const));
   read("warningToasts", isBoolean);
   read("menuBarStyle", oneOf(["nextPrayer", "countdown", "iconOnly"] as const));
   read("clockStyle", oneOf(["system", "twelveHour", "twentyFourHour"] as const));

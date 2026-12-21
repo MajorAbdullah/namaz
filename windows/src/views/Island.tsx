@@ -188,7 +188,7 @@ function StackedFace({ content, accent, shape, clock }: { content: CardContent; 
   const name = kind === "unavailable" ? "Namaz" : warning ? (content.openTitle ?? content.headline.title) : content.headline.title;
   return (
     <>
-      {shape.startsWith("clock") && clock && <ClockFace hands={clock} accent={accent} shape={shape} />}
+      {shape.startsWith("clock") && clock && <ClockFace hands={clock} />}
       <div class="island-stack">
         <span style={{ color: accent }} class={`island-icon ${kind === "ringing" ? "ring-bell" : ""}`}>
           <Icon name={icon} size={shape === "tall" ? 18 : 16} />
@@ -203,84 +203,19 @@ function StackedFace({ content, accent, shape, clock }: { content: CardContent; 
 }
 
 /**
- * The clock behind the writing, in one of four designs. The hands are dimmed so the icon, the
- * time left and the prayer's name in front stay the first thing seen, but the hour hand is
+ * The clock behind the writing: a plain ring and two thick hands. The hands are dimmed so the icon,
+ * the time left and the prayer's name in front stay the first thing seen, but the hour hand is
  * thick enough to be told from the minute hand at a glance.
  */
-function ClockFace({ hands, accent, shape }: { hands: ClockHands; accent: string; shape: string }) {
-  const hand = (angle: number, from: number, to: number, width: number, opacity: number, color = "#fff") => (
-    <line x1="50" y1={from} x2="50" y2={to} stroke={color} stroke-opacity={opacity} stroke-width={width} stroke-linecap="round" transform={`rotate(${angle} 50 50)`} />
+function ClockFace({ hands }: { hands: ClockHands }) {
+  const hand = (angle: number, from: number, to: number, width: number, opacity: number) => (
+    <line x1="50" y1={from} x2="50" y2={to} stroke="#fff" stroke-opacity={opacity} stroke-width={width} stroke-linecap="round" transform={`rotate(${angle} 50 50)`} />
   );
-  if (shape === "clockBold") {
-    // A plain bright ring and two thick hands, nothing else.
-    return (
-      <svg class="island-clock" viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="3" />
-        {hand(hands.hour, 50, 27, 6, 0.5)}
-        {hand(hands.minute, 50, 14, 4.5, 0.42)}
-      </svg>
-    );
-  }
-  if (shape === "clockRing") {
-    // A ring with a coloured arc that fills as the minute goes by, and two hands.
-    const r = 44;
-    const length = 2 * Math.PI * r;
-    return (
-      <svg class="island-clock" viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="5" />
-        <circle
-          cx="50"
-          cy="50"
-          r={r}
-          fill="none"
-          stroke={accent}
-          stroke-opacity="0.8"
-          stroke-width="5"
-          stroke-linecap="round"
-          stroke-dasharray={`${(hands.second / 360) * length} ${length}`}
-          transform="rotate(-90 50 50)"
-        />
-        {hand(hands.hour, 50, 28, 5.5, 0.5)}
-        {hand(hands.minute, 50, 16, 4, 0.42)}
-      </svg>
-    );
-  }
-  if (shape === "clockOpen") {
-    // An open ring, its gap at the bottom, and hands that end in a round tip.
-    const r = 44;
-    const length = 2 * Math.PI * r;
-    const tip = (angle: number, reach: number, size: number) => <circle cx="50" cy={50 - reach} r={size} fill="#fff" fill-opacity="0.5" transform={`rotate(${angle} 50 50)`} />;
-    return (
-      <svg class="island-clock" viewBox="0 0 100 100" aria-hidden="true">
-        <circle
-          cx="50"
-          cy="50"
-          r={r}
-          fill="none"
-          stroke="#fff"
-          stroke-opacity="0.55"
-          stroke-width="4.5"
-          stroke-linecap="round"
-          stroke-dasharray={`${length * 0.85} ${length}`}
-          transform="rotate(117 50 50)"
-        />
-        {hand(hands.hour, 50, 30, 5.5, 0.45)}
-        {tip(hands.hour, 30, 4.5)}
-        {hand(hands.minute, 50, 18, 4, 0.4)}
-        {tip(hands.minute, 18, 3.5)}
-      </svg>
-    );
-  }
-  const ticks = Array.from({ length: 12 }, (_, index) => index * 30);
   return (
     <svg class="island-clock" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" />
-      {ticks.map((angle) => (
-        <line x1="50" y1="5" x2="50" y2={angle % 90 === 0 ? 10 : 8} stroke="rgba(255,255,255,0.34)" stroke-width={angle % 90 === 0 ? 1.8 : 1.1} transform={`rotate(${angle} 50 50)`} />
-      ))}
-      {hand(hands.hour, 50, 28, 5, 0.46)}
-      {hand(hands.minute, 50, 13, 3, 0.4)}
-      {hand(hands.second, 58, 10, 1, 0.4, accent)}
+      <circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="3" />
+      {hand(hands.hour, 50, 27, 6, 0.5)}
+      {hand(hands.minute, 50, 14, 4.5, 0.42)}
     </svg>
   );
 }
