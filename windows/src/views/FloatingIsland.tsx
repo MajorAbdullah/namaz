@@ -5,15 +5,12 @@ import { islandCollapsedSize, islandHoverDelays, islandWindowSize, setIslandShap
 import { publishEvent } from "../platform/bus";
 import { showIslandMenu } from "../shell/islandMenu";
 import { HOVER_START, hoverStep } from "../shell/hover";
-import { dragIsland, isDragGesture, placeIsland, pointerInWindow, rememberIslandPosition, resetIslandPosition, setClickThrough } from "../shell/windowing";
+import { distanceToBox, dragIsland, isDragGesture, nextLookIn, placeIsland, rememberIslandPosition, resetIslandPosition, setClickThrough, watchPointer, type PointerWatch } from "../shell/windowing";
 import { clockHands } from "./analogClock";
 import { ISLAND, IslandContent, islandSize } from "./Island";
 import { useCardContent, useNow, useSnapshot } from "./hooks";
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** How often the pointer is looked for. Fast enough that a dwell of under half a second is judged to the tenth. */
-const WATCH_MS = 60;
 
 /** How far, in pixels, the pointer may drift between looks and still count as resting. */
 const STILL_PX = 3;
@@ -123,17 +120,24 @@ export function FloatingIsland() {
     let lastWindow: { x: number; y: number } | null = null;
     let lastPointer: { x: number; y: number } | null = null;
     let movedAt = 0;
+    let watch: PointerWatch | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Looked for often while the pointer is on or near the island (or the island is open, held or
+    // being moved), and only now and then while it is far away, which is nearly all the time.
+    let delay = 60;
     const tick = async () => {
       if (busy || stopped) return;
       busy = true;
       try {
-        const at = await pointerInWindow();
+        watch ??= await watchPointer();
+        const at = await watch?.read();
         if (!at || stopped) return;
         const here = live.current;
         const box = here.open
           ? { x: 0, y: here.panelTop, width: here.panel.width, height: here.panel.height }
           : { x: here.offset.x, y: here.offset.y, width: here.pill.width, height: here.pill.height };
         const inside = at.x >= box.x && at.x < box.x + box.width && at.y >= box.y && at.y < box.y + box.height;
+        delay = nextLookIn(distanceToBox(at, box), here.open || grabbed.current || pressedAt.current !== null || movedAt !== 0);
 
         // Resting is what asks for the island to open; a pointer still travelling is not, and neither
         // is one that has pressed on the island to move it.
@@ -159,17 +163,26 @@ export function FloatingIsland() {
         if (movedAt && Date.now() - movedAt >= SETTLE_MS && !pressedAt.current) {
           movedAt = 0;
           await place();
-          const after = await pointerInWindow();
+          await watch?.refresh();
+          const after = await watch?.read();
           lastWindow = after ? after.window : null;
         }
       } finally {
         busy = false;
       }
     };
-    const timer = setInterval(() => void tick().catch(() => {}), WATCH_MS);
+    const loop = () => {
+      void tick()
+        .catch(() => {})
+        .finally(() => {
+          if (!stopped) timer = setTimeout(loop, delay);
+        });
+    };
+    loop();
     return () => {
       stopped = true;
-      clearInterval(timer);
+      clearTimeout(timer);
+      watch?.stop();
     };
   }, []);
 

@@ -22,6 +22,8 @@ export const ISLAND = {
 const OPEN_BAR_HEIGHT = 30;
 /** Windows: what the details need to be of equal margin all round, which the Mac layout was a little short of. */
 const WINDOWS_DETAILS_HEIGHT = { calm: 148, ringing: 158 };
+/** Windows: open and not ringing, the bar is a headline, the prayer and its countdown as large as on the card. */
+const WINDOWS_HEADLINE_HEIGHT = 44;
 
 export function islandSize(expanded: boolean, ringing: boolean) {
   if (!expanded) return islandCollapsedSize();
@@ -30,7 +32,7 @@ export function islandSize(expanded: boolean, ringing: boolean) {
     // Windows gives the details exactly the room they need, so the margin under the strip of times
     // is the same as at its sides.
     height:
-      OPEN_BAR_HEIGHT +
+      (isWindows() && !ringing ? WINDOWS_HEADLINE_HEIGHT : OPEN_BAR_HEIGHT) +
       (isWindows() ? (ringing ? WINDOWS_DETAILS_HEIGHT.ringing : WINDOWS_DETAILS_HEIGHT.calm) : ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight),
   };
 }
@@ -75,11 +77,14 @@ export function IslandContent({
   /** The shapes with room for three lines: icon on top, time left in the middle, prayer at the bottom. */
   const stacked = closedOnWindows && shape !== "capsule";
   const capsule = closedOnWindows && !stacked;
+  /** Windows, open: the prayer and its countdown are the first thing read, so they are large. Ringing has its own large title below. */
+  const headline = isWindows() && expanded && !ringing;
+  const iconSize = headline ? 19 : 14;
   const next = content.rows.find((row) => row.state === "next");
 
   return (
     <div
-      class={`island ${expanded ? "island-open" : ""} ${capsule ? "island-capsule" : ""} ${stacked ? `island-stacked island-shape-${shape}` : ""} ${placing ? "island-placing" : ""}`}
+      class={`island ${expanded ? "island-open" : ""} ${capsule ? "island-capsule" : ""} ${stacked ? `island-stacked island-shape-${shape}` : ""} ${headline ? "island-headline" : ""} ${placing ? "island-placing" : ""}`}
       style={{
         width: `${size.width}px`,
         height: `${size.height}px`,
@@ -103,7 +108,7 @@ export function IslandContent({
           {content.headline.kind === "upcoming" && (
             <>
               <span style={{ color: accent }} class="island-icon">
-                <Icon name={warning ? urgencyIcon(content.urgency) : next ? prayerIcon(next.prayer) : "moonStars"} size={14} />
+                <Icon name={warning ? urgencyIcon(content.urgency) : next ? prayerIcon(next.prayer) : "moonStars"} size={iconSize} />
               </span>
               {/* During a warning, only the prayer's name: the hourglass and the colour say the rest. */}
               <span class="island-title">{warning ? (content.openTitle ?? content.headline.title) : content.headline.title}</span>

@@ -111,6 +111,7 @@ describe("the Windows island's window", () => {
     const ringing = islandSize(true, true);
     expect(win.width).toBeGreaterThanOrEqual(ringing.width);
     // The user agent of the test run is not Windows, so the extra Windows height is not counted here.
-    expect(win.height).toBeGreaterThanOrEqual(30 + 158);
+    expect(win.height).toBeGreaterThanOrEqual(30 + 158); // ringing
+    expect(win.height).toBeGreaterThanOrEqual(44 + 148); // open, with the headline
   });
 });

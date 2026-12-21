@@ -429,6 +429,16 @@ button {
 .island-capsule .island-side {
   gap: 5px;
 }
+/* Windows, open: the bar becomes a headline, as large as the card's. */
+.island-headline .island-bar {
+  height: 44px;
+  padding: 0 16px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.island-headline .island-side {
+  gap: 9px;
+}
 /* Never cut short: the capsule is sized to fit the longest name and countdown. */
 .island-capsule .island-title {
   overflow: visible;

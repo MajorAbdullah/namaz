@@ -170,7 +170,14 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
         )}
       </Section>
 
-      <Section title="Tray and Widget">
+      <Section
+        title="Tray and Widget"
+        footer={
+          isWindows() && settings.showsWidget && settings.widgetLayout === "island"
+            ? "Drag the island anywhere to move it, and double-click it to put it back at the top. It opens once the pointer rests on it. Right-click it to change its shape, keep it above other windows or close it. With clicks passing through, rest the pointer on it to open it, then drag it by its open card."
+            : undefined
+        }
+      >
         <Field label="Tray tooltip shows">
           <select value={settings.menuBarStyle} onChange={(event) => actions.patch({ menuBarStyle: event.currentTarget.value as MenuBarStyle })}>
             <option value="nextPrayer">Next prayer and its time</option>
@@ -221,15 +228,6 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
               disabled={!settings.showsWidget || settings.widgetLayout !== "island"}
               onChange={(on) => actions.patch({ islandClickThrough: on })}
             />
-            <Toggle
-              label="Post a notification as a prayer's time runs out"
-              checked={settings.warningToasts}
-              disabled={!settings.endOfTimeAlerts}
-              onChange={(on) => actions.patch({ warningToasts: on })}
-            />
-            <div class="dim" style={{ fontSize: "12px", padding: "2px 0 6px" }}>
-              Drag the island anywhere to move it; double-click it to put it back at the top. It opens once the pointer has rested on it for a moment. With clicks passing through, hold the pointer on it to open it, then drag it by its open card.
-            </div>
           </>
         )}
       </Section>
@@ -372,6 +370,14 @@ function RunningOutTab({ settings, snapshot, now, format, actions }: { settings:
         footer="From 20 minutes before a prayer's time ends, the island and card change colour and pulse until you mark it as prayed. Asr counts down to 20 minutes before Maghrib, after which delaying it is disliked."
       >
         <Toggle label="Alert me when a prayer's time is running out" checked={settings.endOfTimeAlerts} onChange={(on) => actions.patch({ endOfTimeAlerts: on })} />
+        {isWindows() && (
+          <Toggle
+            label="Also post a notification at each step"
+            checked={settings.warningToasts}
+            disabled={!settings.endOfTimeAlerts}
+            onChange={(on) => actions.patch({ warningToasts: on })}
+          />
+        )}
       </Section>
       <Section
         footer="Every screen is covered until you press and hold Prayed, or the prayer's time ends. For Asr it comes 30 minutes before Maghrib and stays until Maghrib. There is no snooze. If you ever need the screen back at once, Ctrl+Alt+Q quits Namaz."

@@ -310,6 +310,73 @@ export async function pointerInWindow(): Promise<{ x: number; y: number; window:
   }
 }
 
+/** Something that says where the pointer is relative to this window, cheaply enough to ask often. */
+export interface PointerWatch {
+  read: () => Promise<{ x: number; y: number; window: { x: number; y: number } } | null>;
+  /** Asks the window where it is again, after the app has moved it. */
+  refresh: () => Promise<void>;
+  stop: () => void;
+}
+
+/**
+ * Like pointerInWindow, but the window's place and scale are remembered and kept up to date from
+ * the window's own move and scale events, so each look costs one call rather than three. They
+ * are also asked for afresh every few seconds, in case an event was missed.
+ */
+export async function watchPointer(): Promise<PointerWatch | null> {
+  if (!isTauri) return null;
+  try {
+    const { getCurrentWindow, cursorPosition } = await api();
+    const window = getCurrentWindow();
+    let position = await window.outerPosition();
+    let scale = await window.scaleFactor();
+    let refreshedAt = Date.now();
+    const refresh = async () => {
+      [position, scale] = await Promise.all([window.outerPosition(), window.scaleFactor()]);
+      refreshedAt = Date.now();
+    };
+    const stops = await Promise.all([
+      window.onMoved(({ payload }) => void (position = payload)),
+      window.onScaleChanged(({ payload }) => void (scale = payload.scaleFactor)),
+    ]);
+    return {
+      read: async () => {
+        try {
+          if (Date.now() - refreshedAt > POINTER_REFRESH_MS) await refresh();
+          const cursor = await cursorPosition();
+          return { x: (cursor.x - position.x) / scale, y: (cursor.y - position.y) / scale, window: { x: position.x, y: position.y } };
+        } catch {
+          return null;
+        }
+      },
+      refresh: () => refresh().catch(() => {}),
+      stop: () => stops.forEach((stop) => stop()),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const POINTER_REFRESH_MS = 3000;
+
+/**
+ * How long to wait before looking for the pointer again: often when it is on or near the island,
+ * where opening and letting clicks through must answer at once, and seldom when it is far away.
+ * Pure so it can be tested.
+ */
+export function nextLookIn(distance: number, busy: boolean): number {
+  if (busy || distance <= POINTER_NEAR_PX) return POINTER_NEAR_MS;
+  return POINTER_FAR_MS;
+}
+export const POINTER_NEAR_PX = 200;
+export const POINTER_NEAR_MS = 60;
+export const POINTER_FAR_MS = 250;
+
+/** How far a point is from a box, in the same pixels; zero inside it. */
+export function distanceToBox(point: { x: number; y: number }, box: Box): number {
+  return Math.hypot(Math.max(box.x - point.x, 0, point.x - (box.x + box.width)), Math.max(box.y - point.y, 0, point.y - (box.y + box.height)));
+}
+
 /** Whether the system pointer is over this window now, which a click-through window cannot hear for itself. */
 export async function pointerIsOverWindow(): Promise<boolean> {
   if (!isTauri) return false;
