@@ -53,7 +53,6 @@ export async function runEngine(): Promise<void> {
   await onCommand((command) => engine.dispatch(command));
   await onStateRequest(() => void publishState(engine.snapshot()));
   await onEvent("open-settings", () => void windows.openSettings());
-  await onEvent<{ x: number; y: number }>("toggle-popover", (anchor) => void windows.togglePopover(anchor));
 
   if (isTauri) {
     const { listen } = await import("@tauri-apps/api/event");

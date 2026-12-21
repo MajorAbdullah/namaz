@@ -16,8 +16,8 @@ export function AlarmBanner({
   detail: string;
   period: Prayer | null;
   onStop: () => void;
-  /** Windows: "left" opens out of the left edge, "bottom" rises out of the taskbar, "wait" is not shown yet. */
-  motion?: "left" | "bottom" | "wait";
+  /** Windows: "left" opens out of the left edge, "bottom" rises out of a taskbar below, "top" drops out of one above, "wait" is not shown yet. */
+  motion?: "left" | "bottom" | "top" | "wait";
 }) {
   return (
     <div class={`banner ${motion ? `banner-${motion}` : ""}`} style={{ width: `${BANNER_WIDTH}px` }}>

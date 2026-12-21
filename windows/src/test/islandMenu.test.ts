@@ -22,9 +22,9 @@ describe("the island's right-click menu", () => {
     expect(fake.setShape).toHaveBeenCalledWith("squircle");
     entries.onTop.action();
     expect(fake.setStaysOnTop).toHaveBeenCalledWith(false);
-    entries.toTaskbar.action();
+    entries.toTray.action();
     entries.toNotifications.action();
-    expect(fake.setHome).toHaveBeenNthCalledWith(1, "taskbar");
+    expect(fake.setHome).toHaveBeenNthCalledWith(1, "tray");
     expect(fake.setHome).toHaveBeenNthCalledWith(2, "notifications");
     entries.reset.action();
     entries.settings.action();

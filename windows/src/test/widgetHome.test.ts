@@ -5,9 +5,14 @@ import { bannerSpot, stripOf } from "../shell/windowing";
 const screen = { x: 0, y: 0, width: 1536, height: 816 }; // a work area, taskbar already taken off
 
 describe("where the alarm banner opens", () => {
-  it("rises in the bottom right, just above the taskbar", () => {
-    const spot = bannerSpot("taskbar", screen, 430, 90);
+  it("expands beside the tray in the bottom right, just above the taskbar", () => {
+    const spot = bannerSpot("tray", screen, 430, 90);
     expect(spot).toEqual({ x: 1536 - 430 - 12, y: 816 - 90 - 12 });
+  });
+
+  it("drops from the top right when the taskbar runs along the top", () => {
+    const spot = bannerSpot("tray", { x: 0, y: 48, width: 1536, height: 768 }, 430, 90, "top");
+    expect(spot).toEqual({ x: 1536 - 430 - 12, y: 48 + 12 });
   });
 
   it("comes out of the middle of the left edge for the notification panel", () => {
@@ -22,7 +27,7 @@ describe("where the alarm banner opens", () => {
 
   it("keeps to a work area that does not start at the corner", () => {
     const second = { x: 1536, y: 40, width: 1920, height: 1000 };
-    const spot = bannerSpot("taskbar", second, 430, 90);
+    const spot = bannerSpot("tray", second, 430, 90);
     expect(spot.x).toBe(1536 + 1920 - 430 - 12);
     expect(spot.y).toBe(40 + 1000 - 90 - 12);
   });
@@ -32,7 +37,7 @@ describe("the widget's home", () => {
   it("starts on the screen, and an unknown saved value is ignored", () => {
     expect(defaultSettings("Asia/Karachi").widgetHome).toBe("screen");
     expect(readSettings({ widgetHome: "moon" }, "Asia/Karachi").widgetHome).toBe("screen");
-    expect(readSettings({ widgetHome: "taskbar" }, "Asia/Karachi").widgetHome).toBe("taskbar");
+    expect(readSettings({ widgetHome: "tray" }, "Asia/Karachi").widgetHome).toBe("tray");
   });
 });
 

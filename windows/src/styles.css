@@ -589,6 +589,9 @@ button {
 .banner-left {
   animation: banner-from-left 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+.banner-top {
+  animation: banner-from-top 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 .banner-bottom {
   animation: banner-from-bottom 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -596,6 +599,16 @@ button {
   from {
     clip-path: inset(0 100% 0 0 round 22px);
     transform: translateX(-28px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 22px);
+    transform: none;
+  }
+}
+@keyframes banner-from-top {
+  from {
+    clip-path: inset(0 0 100% 0 round 22px);
+    transform: translateY(-36px);
   }
   to {
     clip-path: inset(0 0 0 0 round 22px);
@@ -1088,62 +1101,3 @@ input[type="range"] {
   background: #0b0d2b;
 }
 
-/* ---- The widget in the taskbar (Windows) ------------------------------------------------ */
-
-.taskbar-frame {
-  width: 100vw;
-  height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  --tile: rgba(255, 255, 255, 0.07);
-  --tile-line: rgba(255, 255, 255, 0.09);
-  --tile-text: #fff;
-  --tile-dim: rgba(255, 255, 255, 0.72);
-}
-@media (prefers-color-scheme: light) {
-  .taskbar-frame {
-    --tile: rgba(255, 255, 255, 0.6);
-    --tile-line: rgba(0, 0, 0, 0.08);
-    --tile-text: #1a1a1a;
-    --tile-dim: rgba(0, 0, 0, 0.62);
-  }
-}
-.taskbar-tile {
-  box-sizing: border-box;
-  height: 34px;
-  width: calc(100% - 8px);
-  padding: 0 11px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: 8px;
-  background: var(--tile);
-  border: 1px solid var(--tile-line);
-  color: var(--tile-text);
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  user-select: none;
-  cursor: default;
-  transition: background 0.12s;
-}
-.taskbar-tile:hover {
-  background: rgba(255, 255, 255, 0.13);
-}
-.taskbar-ringing {
-  background: #c4283a;
-  color: #fff;
-}
-.taskbar-icon {
-  display: inline-flex;
-}
-.taskbar-name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--tile-dim);
-}
-.taskbar-time {
-  font-variant-numeric: tabular-nums;
-}

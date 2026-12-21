@@ -100,50 +100,30 @@ export async function primaryStrip(): Promise<Strip | null> {
 }
 
 /**
- * Puts the taskbar widget in the empty part of the taskbar, left of the tray by default or where
- * the user dragged it along the bar. Without a taskbar to sit in (one that hides itself, or runs
- * down a side) it sits just above the bottom right corner instead.
+ * Where the alarm banner opens on Windows. For the tray it expands out beside the tray, which is
+ * at the right of the taskbar: in the bottom right corner of the free area, or the top right when
+ * the taskbar runs along the top. For the notification panel it comes out of the middle of the
+ * left edge.
  */
-export async function placeTaskbarWidget(width: number, savedX: number | null): Promise<{ x: number; y: number; height: number } | null> {
-  if (!isTauri) return null;
-  const strip = await primaryStrip();
-  if (!strip) return null;
-  const { getCurrentWindow, LogicalPosition, LogicalSize } = await api();
-  const height = strip.edge === "none" ? 40 : Math.round(strip.height);
-  const x = clampX(savedX ?? strip.right - 260 - width, strip, width);
-  const y = strip.edge === "none" ? (await primaryArea())!.y + (await primaryArea())!.height - height - 12 : strip.y;
-  const window = getCurrentWindow();
-  await window.setSize(new LogicalSize(width, height));
-  await window.setPosition(new LogicalPosition(Math.round(x), Math.round(y)));
-  // The taskbar raises itself whenever it is used; asking again keeps the widget above it.
-  await window.setAlwaysOnTop(true).catch(() => {});
-  return { x, y, height };
-}
-
-export function clampX(x: number, strip: { left: number; right: number }, width: number): number {
-  return Math.min(Math.max(x, strip.left + 8), strip.right - width - 8);
-}
-
-/**
- * Where the alarm banner opens on Windows. Beside the taskbar it rises out of its corner, just
- * above it; for the notification panel it comes out of the middle of the left edge.
- */
-export function bannerSpot(home: "screen" | "taskbar" | "notifications", area: Box, width: number, height: number): { x: number; y: number } {
+export function bannerSpot(home: "screen" | "tray" | "notifications", area: Box, width: number, height: number, taskbarEdge: "bottom" | "top" | "none" = "bottom"): { x: number; y: number } {
   const margin = 12;
-  if (home === "taskbar") return { x: area.x + area.width - width - margin, y: area.y + area.height - height - margin };
+  if (home === "tray") {
+    const y = taskbarEdge === "top" ? area.y + margin : area.y + area.height - height - margin;
+    return { x: area.x + area.width - width - margin, y };
+  }
   if (home === "notifications") return { x: area.x + margin, y: area.y + Math.round((area.height - height) / 2) };
   return { x: area.x + Math.round((area.width - width) / 2), y: area.y + 12 };
 }
 
 /** Puts the banner where `bannerSpot` says, on the main screen. */
-export async function placeBanner(home: "screen" | "taskbar" | "notifications", width: number, height: number): Promise<void> {
+export async function placeBanner(home: "screen" | "tray" | "notifications", width: number, height: number): Promise<void> {
   if (!isTauri) return;
   const { getCurrentWindow, LogicalPosition, LogicalSize } = await api();
   const bounds = await primaryArea();
   const window = getCurrentWindow();
   await window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)));
   if (bounds && shouldPosition(await sessionKind())) {
-    const spot = bannerSpot(home, bounds, width, height);
+    const spot = bannerSpot(home, bounds, width, height, (await primaryStrip())?.edge);
     await window.setPosition(new LogicalPosition(spot.x, spot.y));
   }
 }

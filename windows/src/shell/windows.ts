@@ -25,9 +25,6 @@ const FLOATING: Options = {
   focusable: false,
 };
 
-/** The width of the widget that sits in the taskbar. */
-export const TASKBAR_WIDGET_WIDTH = 176;
-
 async function existing(label: string): Promise<WebviewWindow | null> {
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
   return WebviewWindow.getByLabel(label);
@@ -72,7 +69,7 @@ async function destroy(label: string): Promise<void> {
  * or the card, the alarm banner, and the screen covers. The popover and Settings open on request.
  */
 export class WindowManager {
-  private state = { island: false, widget: false, banner: false, taskbar: false };
+  private state = { island: false, widget: false, banner: false };
   private islandOnTop: boolean | null = null;
   private busy: Promise<void> = Promise.resolve();
   private popoverHiddenAt = 0;
@@ -101,7 +98,6 @@ export class WindowManager {
     const onScreen = !isWindows() || settings.widgetHome === "screen";
     const islandWanted = onScreen && settings.showsWidget && settings.widgetLayout === "island";
     const widgetWanted = onScreen && settings.showsWidget && settings.widgetLayout !== "island";
-    const taskbarWanted = isWindows() && settings.showsWidget && settings.widgetHome === "taskbar";
     // When the island is showing, it opens with the alarm itself.
     const bannerWanted = ringing !== null && !islandWanted;
 
@@ -136,13 +132,6 @@ export class WindowManager {
       await destroy("widget");
     }
     this.state.widget = widgetWanted;
-
-    if (taskbarWanted) {
-      await ensure("taskbar", { ...FLOATING, url: "index.html?w=taskbar", width: TASKBAR_WIDGET_WIDTH, height: 48, alwaysOnTop: true });
-    } else if (this.state.taskbar) {
-      await destroy("taskbar");
-    }
-    this.state.taskbar = taskbarWanted;
 
     if (bannerWanted && !this.state.banner) {
       await ensure("banner", { ...FLOATING, url: "index.html?w=banner", width: 430, height: 90, alwaysOnTop: true });

@@ -32,7 +32,7 @@ export function islandMenuEntries(settings: Pick<AppSettings, "islandShape" | "i
       action: () => actions.setShape(shape.id),
     })),
     onTop: { id: "on-top", text: "Keep above other windows", checked: settings.islandStaysOnTop, action: () => actions.setStaysOnTop(!settings.islandStaysOnTop) },
-    toTaskbar: { id: "to-taskbar", text: "Move to the taskbar", action: () => actions.setHome("taskbar") },
+    toTray: { id: "to-tray", text: "Move to the tray", action: () => actions.setHome("tray") },
     toNotifications: { id: "to-notifications", text: "Show only in notifications", action: () => actions.setHome("notifications") },
     reset: { id: "reset", text: "Move to the top centre", action: actions.moveToTopCentre },
     settings: { id: "settings", text: "Settings…", action: actions.openSettings },
@@ -51,7 +51,7 @@ export async function showIslandMenu(settings: Pick<AppSettings, "islandShape" |
       shape,
       await CheckMenuItem.new(entries.onTop),
       await MenuItem.new(entries.reset),
-      await MenuItem.new(entries.toTaskbar),
+      await MenuItem.new(entries.toTray),
       await MenuItem.new(entries.toNotifications),
       await PredefinedMenuItem.new({ item: "Separator" }),
       await MenuItem.new(entries.settings),
@@ -61,18 +61,3 @@ export async function showIslandMenu(settings: Pick<AppSettings, "islandShape" |
   await menu.popup();
 }
 
-/** The right-click menu of the widget in the taskbar: where it lives, Settings, and closing it. */
-export async function showTaskbarMenu(actions: { setHome: (home: WidgetHome) => void; openSettings: () => void; close: () => void }): Promise<void> {
-  if (!isTauri) return;
-  const { Menu, MenuItem, PredefinedMenuItem } = await import("@tauri-apps/api/menu");
-  const menu = await Menu.new({
-    items: [
-      await MenuItem.new({ id: "to-screen", text: "Show on the screen instead", action: () => actions.setHome("screen") }),
-      await MenuItem.new({ id: "to-notifications", text: "Show only in notifications", action: () => actions.setHome("notifications") }),
-      await PredefinedMenuItem.new({ item: "Separator" }),
-      await MenuItem.new({ id: "settings", text: "Settings…", action: actions.openSettings }),
-      await MenuItem.new({ id: "close", text: "Close the widget", action: actions.close }),
-    ],
-  });
-  await menu.popup();
-}
