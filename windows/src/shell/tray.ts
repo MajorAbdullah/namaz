@@ -47,6 +47,14 @@ export async function topRightAnchor(): Promise<{ x: number; y: number }> {
 }
 
 /**
+ * Windows: "Maghrib 6:16 PM" becomes "Maghrib 6:16 PM · in 1h 19m", so a glance at the tooltip
+ * answers both questions. Pure so it can be tested.
+ */
+export function withTimeLeft(title: string, left: string | null): string {
+  return title && left ? `${title} · in ${left}` : title;
+}
+
+/**
  * The tray icon. A Windows tray cannot show text beside its icon, so what the Mac menu bar shows
  * (the next prayer, a countdown, "Dhuhr ends in 12m") goes in its tooltip, and the icon gets a
  * red dot while an alarm rings.

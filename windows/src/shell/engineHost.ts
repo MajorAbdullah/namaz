@@ -8,7 +8,8 @@ import { notify } from "../platform/notifications";
 import { isWindows } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 import { loadJSON, saveJSON } from "../platform/storage";
-import { Tray } from "./tray";
+import { Countdown } from "../app/format";
+import { Tray, withTimeLeft } from "./tray";
 import { coverWanted, WindowManager } from "./windows";
 
 async function quit(): Promise<void> {
@@ -44,10 +45,19 @@ export async function runEngine(): Promise<void> {
   const windows = new WindowManager(() => void quit());
   const tray = new Tray();
 
+  /** What the tray's tooltip says. On Windows, the next prayer's time also says how long is left. */
+  const trayTitle = (): string => {
+    const title = engine.menuBarTitle;
+    if (!isWindows() || engine.ringing || engine.warning || engine.settings.menuBarStyle !== "nextPrayer") return title;
+    const now = engine.now;
+    const next = engine.schedule?.next(now);
+    return withTimeLeft(title, next ? Countdown.coarse(next.time - now) : null);
+  };
+
   engine.subscribe((snapshot) => {
     void publishState(snapshot);
     windows.sync(snapshot, coverWanted(snapshot, engine.warning?.urgency ?? Urgency.calm));
-    void tray.update(snapshot.menuBarTitle, snapshot.ringing !== null);
+    void tray.update(trayTitle(), snapshot.ringing !== null);
   });
 
   await onCommand((command) => engine.dispatch(command));
@@ -60,6 +70,8 @@ export async function runEngine(): Promise<void> {
     await listen("beat", () => {
       engine.beat();
       windows.beat();
+      // The time left changes each minute without anything else changing; the tray only redraws when the text does.
+      if (isWindows()) void tray.update(trayTitle(), engine.ringing !== null);
     });
     // Opening Namaz again while it is running shows its settings, as on the Mac.
     await listen("second-instance", () => void windows.openSettings());

@@ -197,18 +197,15 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
             <option value="list">List card on the desktop</option>
           </select>
         </Field>
-        <Toggle
-          label="Keep the card above other windows"
-          checked={settings.widgetFloatsOnTop}
-          disabled={!settings.showsWidget || settings.widgetLayout === "island"}
-          onChange={(on) => actions.patch({ widgetFloatsOnTop: on })}
-        />
-        {isWindows() && (
+        {/* Only the options for the widget that is showing: the card's for a card, the island's for the island. */}
+        {settings.showsWidget && settings.widgetLayout !== "island" && (
+          <Toggle label="Keep the card above other windows" checked={settings.widgetFloatsOnTop} onChange={(on) => actions.patch({ widgetFloatsOnTop: on })} />
+        )}
+        {isWindows() && settings.showsWidget && settings.widgetLayout === "island" && (
           <>
-            <Field label="Closed island" disabled={!settings.showsWidget || settings.widgetLayout !== "island"}>
+            <Field label="Closed island">
               <select
                 value={settings.islandShape}
-                disabled={!settings.showsWidget || settings.widgetLayout !== "island"}
                 onChange={(event) => actions.patch({ islandShape: event.currentTarget.value as IslandShape })}
               >
                 {SHAPES.map((shape) => (
@@ -219,13 +216,11 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
             <Toggle
               label="Keep the island above other windows"
               checked={settings.islandStaysOnTop}
-              disabled={!settings.showsWidget || settings.widgetLayout !== "island"}
               onChange={(on) => actions.patch({ islandStaysOnTop: on })}
             />
             <Toggle
               label="Let clicks pass through the island while it is closed"
               checked={settings.islandClickThrough}
-              disabled={!settings.showsWidget || settings.widgetLayout !== "island"}
               onChange={(on) => actions.patch({ islandClickThrough: on })}
             />
           </>

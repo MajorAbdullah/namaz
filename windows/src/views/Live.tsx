@@ -201,7 +201,10 @@ const titleOf = eventTitle;
 
 export function PopoverWindow() {
   const snapshot = useReady();
-  const now = useNow(snapshot);
+  // Hidden, the popover still runs (background windows are not slowed down, for the alarms' sake),
+  // so its clock stops until it is shown again.
+  const [visible, setVisible] = useState(false);
+  const now = useNow(snapshot, isTauri && !visible);
   const content = useCardContent(snapshot, now);
   const anchor = useRef<{ x: number; y: number } | null>(null);
   const shown = useRef(false);
@@ -213,6 +216,7 @@ export function PopoverWindow() {
     const window = await currentWindow();
     if (!shown.current) {
       shown.current = true;
+      setVisible(true);
       await window?.show();
       await window?.setFocus();
     }
@@ -225,13 +229,19 @@ export function PopoverWindow() {
       anchor.current = point;
       shown.current = false;
       void place();
-    }).then((stop) => (cancelled ? stop() : stops.push(stop)));
+    }).then((stop) => {
+      if (cancelled) return stop();
+      stops.push(stop);
+      // A popover made just now may have missed the request to open; this asks for it again.
+      void publishEvent("popover-ready");
+    });
     // Like a menu: it goes away when the user clicks elsewhere.
     void currentWindow().then(async (window) => {
       const stop = await window?.onFocusChanged(({ payload: focused }) => {
         if (focused) return;
         void publishEvent("popover-hidden");
         shown.current = false;
+        setVisible(false);
         void window.hide();
       });
       if (stop) cancelled ? stop() : stops.push(stop);

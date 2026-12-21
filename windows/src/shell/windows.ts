@@ -25,6 +25,9 @@ const FLOATING: Options = {
   focusable: false,
 };
 
+/** How long a hidden popover is kept, ready to open at once, before its window is closed. */
+const POPOVER_KEEP_MS = 5 * 60 * 1000;
+
 async function existing(label: string): Promise<WebviewWindow | null> {
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
   return WebviewWindow.getByLabel(label);
@@ -73,6 +76,9 @@ export class WindowManager {
   private islandOnTop: boolean | null = null;
   private busy: Promise<void> = Promise.resolve();
   private popoverHiddenAt = 0;
+  /** Where the popover was last asked to open, and when, so a popover that was still loading can be told again. */
+  private popoverRequest: { anchor: { x: number; y: number }; at: number } | null = null;
+  private popoverCloser: ReturnType<typeof setTimeout> | undefined;
   private covers: CoverManager;
 
   constructor(private readonly quit: () => void) {
@@ -80,6 +86,13 @@ export class WindowManager {
     if (isTauri) {
       void onEvent("popover-hidden", () => {
         this.popoverHiddenAt = Date.now();
+        // A popover left unused gives back its memory; it is made again on the next click.
+        clearTimeout(this.popoverCloser);
+        this.popoverCloser = setTimeout(() => void this.closeIdlePopover(), POPOVER_KEEP_MS);
+      });
+      void onEvent("popover-ready", () => {
+        const request = this.popoverRequest;
+        if (request && Date.now() - request.at < 5000) void publishEvent("popover-open", request.anchor);
       });
     }
   }
@@ -168,6 +181,7 @@ export class WindowManager {
   /** Opens the popover at `anchor` (a tray click, in physical pixels), or closes it if it is open. */
   async togglePopover(anchor: { x: number; y: number }): Promise<void> {
     if (!isTauri) return;
+    clearTimeout(this.popoverCloser);
     const found = await existing("popover");
     // Clicking the tray icon takes focus from an open popover, which hides it; that same click
     // should close it, not open it again.
@@ -188,7 +202,13 @@ export class WindowManager {
       resizable: false,
       alwaysOnTop: true,
     });
+    this.popoverRequest = { anchor, at: Date.now() };
     await publishEvent("popover-open", anchor);
+  }
+
+  private async closeIdlePopover(): Promise<void> {
+    const found = await existing("popover");
+    if (found && !(await found.isVisible().catch(() => true))) await found.close().catch(() => {});
   }
 }
 

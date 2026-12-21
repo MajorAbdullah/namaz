@@ -171,7 +171,8 @@ export function TimesStrip({ rows }: { rows: Row[] }) {
               <Icon name="bellSlash" size={10} />
             </span>
           )}
-          <Icon name={prayerIcon(row.prayer)} size={16} />
+          {/* The current prayer's tile says so, where its icon would be, as the list's NOW does. The next one is the filled tile. */}
+          {row.state === "current" ? <span class="now now-strip">NOW</span> : <Icon name={prayerIcon(row.prayer)} size={16} />}
           <span class="column-name">{row.title}</span>
           <span class="column-time">{row.shortTime}</span>
         </div>

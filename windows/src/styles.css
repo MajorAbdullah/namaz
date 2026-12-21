@@ -388,6 +388,15 @@ button {
   font-size: 9px;
   font-weight: 700;
 }
+/* In the strip, NOW takes the icon's place and height, so no tile grows. */
+.now-strip {
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  font-size: 8.5px;
+  letter-spacing: 0.02em;
+}
 .line-time {
   margin-left: auto;
   font-size: 14px;
