@@ -6,6 +6,8 @@ import { PrayerCard } from "../views/Card";
 import { TakeoverContent } from "../views/Cover";
 import { FixedContext, scheduleFor, useCardContent } from "../views/hooks";
 import { IslandContent, islandSize } from "../views/Island";
+import { clockHands } from "../views/analogClock";
+import { setIslandShape } from "../platform/os";
 import { PopoverContent } from "../views/Popover";
 import { SettingsContent } from "../views/Settings";
 import { DUMP_DAY, DUMP_ZONE, SCENES, type Scene, dumpSettings } from "./scenes";
@@ -57,10 +59,11 @@ function View({ scene, snapshot, now }: { scene: Scene; snapshot: Snapshot; now:
     case "card":
       return <PrayerCard content={content} layout={view.layout} />;
     case "island": {
+      setIslandShape(view.shape ?? "capsule");
       const size = islandSize(view.expanded, content.headline.kind === "ringing");
       return (
         <div style={{ width: `${size.width}px`, height: `${size.height}px` }}>
-          <IslandContent content={content} expanded={view.expanded} />
+          <IslandContent content={content} expanded={view.expanded} clock={clockHands(now, DUMP_ZONE)} />
         </div>
       );
     }

@@ -18,8 +18,8 @@ describe("the island's right-click menu", () => {
   it("changes the shape, flips staying on top, moves it home, opens Settings and closes it", () => {
     const fake = actions();
     const entries = islandMenuEntries({ islandShape: "capsule", islandStaysOnTop: true }, fake);
-    entries.shapes[1].action();
-    expect(fake.setShape).toHaveBeenCalledWith("compact");
+    entries.shapes[2].action();
+    expect(fake.setShape).toHaveBeenCalledWith("squircle");
     entries.onTop.action();
     expect(fake.setStaysOnTop).toHaveBeenCalledWith(false);
     entries.reset.action();
@@ -32,17 +32,19 @@ describe("the island's right-click menu", () => {
 });
 
 describe("the island's shapes", () => {
-  it("are different sizes on Windows, and the circle is round", () => {
+  it("are different sizes on Windows; the circle, square and clock are as wide as they are tall, the tall pill is not", () => {
+    const sizes = Object.fromEntries(
+      (["capsule", "circle", "squircle", "tall", "clock"] as const).map((shape) => {
+        setIslandShape(shape);
+        return [shape, islandCollapsedSize(WIN)];
+      }),
+    );
     setIslandShape("capsule");
-    const capsule = islandCollapsedSize(WIN);
-    setIslandShape("compact");
-    const compact = islandCollapsedSize(WIN);
-    setIslandShape("circle");
-    const circle = islandCollapsedSize(WIN);
-    expect(compact.width).toBeLessThan(capsule.width);
-    expect(circle.width).toBe(circle.height);
-    expect(circle.width).toBeLessThan(compact.width);
-    setIslandShape("capsule");
+    for (const round of ["circle", "squircle", "clock"]) expect(sizes[round].width).toBe(sizes[round].height);
+    expect(sizes.tall.height).toBeGreaterThan(sizes.tall.width);
+    expect(sizes.capsule.height).toBeLessThan(sizes.circle.height);
+    // Each fits inside the window the island lives in, even beside the open island's size.
+    for (const shape of Object.values(sizes)) expect(shape.height).toBeLessThanOrEqual(200);
   });
 
   it("make no difference off Windows", () => {
@@ -55,5 +57,7 @@ describe("the island's shapes", () => {
     expect(defaultSettings("Asia/Karachi").islandShape).toBe("capsule");
     expect(readSettings({ islandShape: "triangle" }, "Asia/Karachi").islandShape).toBe("capsule");
     expect(readSettings({ islandShape: "circle" }, "Asia/Karachi").islandShape).toBe("circle");
+    // The small capsule is gone; a saved one falls back to the capsule.
+    expect(readSettings({ islandShape: "compact" }, "Asia/Karachi").islandShape).toBe("capsule");
   });
 });

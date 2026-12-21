@@ -7,7 +7,7 @@ export const DUMP_DAY = { year: 2026, month: 10, day: 4 };
 
 export type SceneView =
   | { kind: "card"; layout: "compact" | "list" }
-  | { kind: "island"; expanded: boolean }
+  | { kind: "island"; expanded: boolean; shape?: "capsule" | "circle" | "squircle" | "tall" | "clock" }
   | { kind: "banner" }
   | { kind: "popover" }
   | { kind: "cover"; urgency: Urgency; prayer: "dhuhr" | "asr" | "maghrib" | "isha"; sun: number; detail: string; quit?: boolean }
@@ -69,6 +69,11 @@ add({ name: "card-list-prayed", view: { kind: "card", layout: "list" }, at: (t) 
 add({ name: "card-compact-prayed", view: { kind: "card", layout: "compact" }, at: (t) => t.asr + minutes(30), prayed: ["fajr", "dhuhr"] });
 add({ name: "card-list-isha-open", view: { kind: "card", layout: "list" }, at: (t) => t.isha + minutes(40), prayed: ["isha"] });
 add({ name: "card-compact-ringing", view: { kind: "card", layout: "compact" }, at: (t) => t.dhuhr + 2, ringing: true });
+for (const shape of ["capsule", "circle", "squircle", "tall", "clock"] as const) {
+  add({ name: `island-shape-${shape}`, view: { kind: "island", expanded: false, shape }, at: (t) => t.asr + minutes(20) });
+  add({ name: `island-shape-${shape}-warning`, view: { kind: "island", expanded: false, shape }, at: (t) => t.maghrib - minutes(12) });
+  add({ name: `island-shape-${shape}-ringing`, view: { kind: "island", expanded: false, shape }, at: (t) => t.dhuhr + 2, ringing: true });
+}
 add({ name: "island-ringing", view: { kind: "island", expanded: true }, at: (t) => t.dhuhr + 2, ringing: true });
 add({ name: "banner", view: { kind: "banner" }, at: (t) => t.asr + 2, ringing: true });
 add({ name: "popover", view: { kind: "popover" }, at: (t) => t.asr + minutes(30) });

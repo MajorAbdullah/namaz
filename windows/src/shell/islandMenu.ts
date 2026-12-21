@@ -11,9 +11,11 @@ export interface IslandMenuActions {
 }
 
 export const SHAPES: { id: IslandShape; label: string }[] = [
-  { id: "capsule", label: "Capsule: icon, prayer and countdown" },
-  { id: "compact", label: "Small capsule: icon and countdown" },
-  { id: "circle", label: "Circle: icon only" },
+  { id: "capsule", label: "Capsule" },
+  { id: "circle", label: "Circle" },
+  { id: "squircle", label: "Rounded square" },
+  { id: "tall", label: "Tall pill" },
+  { id: "clock", label: "Analogue clock" },
 ];
 
 /** The entries of the menu, apart from how they are drawn, so they can be checked without a window. */

@@ -6,6 +6,7 @@ import { publishEvent } from "../platform/bus";
 import { showIslandMenu } from "../shell/islandMenu";
 import { HOVER_START, hoverStep } from "../shell/hover";
 import { dragIsland, isDragGesture, placeIsland, pointerInWindow, rememberIslandPosition, resetIslandPosition, setClickThrough } from "../shell/windowing";
+import { clockHands } from "./analogClock";
 import { ISLAND, IslandContent, islandSize } from "./Island";
 import { useCardContent, useNow, useSnapshot } from "./hooks";
 
@@ -217,6 +218,7 @@ export function FloatingIsland() {
         offset={offset}
         panelTop={panelTop}
         placing={placing}
+        clock={shape === "clock" ? clockHands(now, snapshot!.timeZone) : undefined}
         onPrayed={(event: PrayerEvent) => sendCommand({ type: "setPrayed", prayed: true, event })}
         onStop={() => sendCommand({ type: "stopAlarm" })}
       />
