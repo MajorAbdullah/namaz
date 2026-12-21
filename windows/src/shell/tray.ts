@@ -2,6 +2,19 @@ import type { TrayIcon } from "@tauri-apps/api/tray";
 import { isLinux } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 
+/** Windows, with the widget in the taskbar: what the tray icon itself shows. */
+export interface Glance {
+  text: string;
+  color: string;
+}
+
+/** The time to a prayer as short as an icon needs: 4:23 over an hour, 23m under, "<1m" in the last minute. */
+export function glanceText(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes >= 60) return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+  return minutes < 1 ? "<1m" : `${minutes}m`;
+}
+
 export interface TrayActions {
   togglePopover: (anchor: { x: number; y: number }) => void;
   openSettings: () => void;
@@ -90,17 +103,58 @@ export class Tray {
   }
 
   /** Updates what the tooltip says and whether the icon wears its alarm dot. */
-  async update(title: string, ringing: boolean): Promise<void> {
+  async update(title: string, ringing: boolean, glance: Glance | null = null): Promise<void> {
     if (!this.icon) return;
+    const key = glance ? `${glance.text}|${glance.color}|${ringing}` : `${ringing}`;
+    if (key !== this.iconKey) {
+      this.iconKey = key;
+      if (glance) await this.setGlanceIcon(glance, ringing);
+      else await this.setIcon(ringing);
+    }
     const tooltip = title ? `Namaz · ${title}` : "Namaz";
     if (tooltip !== this.tooltip) {
       this.tooltip = tooltip;
       await this.icon.setTooltip(tooltip).catch(() => {});
       await this.statusItem?.setText(title || "Namaz").catch(() => {});
     }
-    if (ringing !== this.ringing) {
-      this.ringing = ringing;
-      await this.setIcon(ringing);
+    this.ringing = ringing;
+  }
+
+  private iconKey = "";
+
+  /** The icon as a small dark tile with the time to the next prayer on it, for the taskbar. */
+  private async setGlanceIcon(glance: Glance, ringing: boolean): Promise<void> {
+    if (!this.icon) return;
+    try {
+      const { Image } = await import("@tauri-apps/api/image");
+      const size = 64;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      const tile = (inset: number, radius: number) => {
+        context.beginPath();
+        context.roundRect(inset, inset, size - inset * 2, size - inset * 2, radius);
+      };
+      context.fillStyle = ringing ? "#c4283a" : "#15171c";
+      tile(2, 14);
+      context.fill();
+      context.strokeStyle = ringing ? "#ffffff" : glance.color;
+      context.lineWidth = 4;
+      tile(4, 12);
+      context.stroke();
+      context.fillStyle = "#ffffff";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      // Long text such as 4:23 is set a little smaller so it always fits.
+      const text = ringing ? "now" : glance.text;
+      context.font = `700 ${text.length > 3 ? 27 : 32}px "Segoe UI", sans-serif`;
+      context.fillText(text, size / 2, size / 2 + 2, size - 12);
+      const data = context.getImageData(0, 0, size, size);
+      await this.icon.setIcon(await Image.new(new Uint8Array(data.data.buffer), size, size));
+    } catch {
+      // The tooltip still says what is happening.
     }
   }
 

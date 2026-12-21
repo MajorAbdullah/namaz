@@ -94,8 +94,10 @@ export class WindowManager {
 
   private async apply(snapshot: Snapshot, covering: boolean): Promise<void> {
     const { settings, ringing } = snapshot;
-    const islandWanted = settings.showsWidget && settings.widgetLayout === "island";
-    const widgetWanted = settings.showsWidget && settings.widgetLayout !== "island";
+    // Windows: the widget can live in the taskbar or the notification panel instead, leaving the screen clear.
+    const onScreen = !isWindows() || settings.widgetHome === "screen";
+    const islandWanted = onScreen && settings.showsWidget && settings.widgetLayout === "island";
+    const widgetWanted = onScreen && settings.showsWidget && settings.widgetLayout !== "island";
     // When the island is showing, it opens with the alarm itself.
     const bannerWanted = ringing !== null && !islandWanted;
 

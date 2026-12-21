@@ -184,6 +184,7 @@ export function FloatingIsland() {
         void showIslandMenu(settings, {
           setShape: (islandShape) => patch({ islandShape }),
           setStaysOnTop: (islandStaysOnTop) => patch({ islandStaysOnTop }),
+          setHome: (widgetHome) => patch({ widgetHome }),
           moveToTopCentre: () => void place(true).catch(() => {}),
           openSettings: () => void publishEvent("open-settings"),
           close: () => patch({ showsWidget: false }),

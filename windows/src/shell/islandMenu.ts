@@ -1,10 +1,11 @@
-import type { AppSettings, IslandShape } from "../app";
+import type { AppSettings, IslandShape, WidgetHome } from "../app";
 import { isTauri } from "../platform/runtime";
 
 /** What the island's right-click menu can do; each is the app's own business, not the menu's. */
 export interface IslandMenuActions {
   setShape: (shape: IslandShape) => void;
   setStaysOnTop: (on: boolean) => void;
+  setHome: (home: WidgetHome) => void;
   moveToTopCentre: () => void;
   openSettings: () => void;
   close: () => void;
@@ -31,6 +32,8 @@ export function islandMenuEntries(settings: Pick<AppSettings, "islandShape" | "i
       action: () => actions.setShape(shape.id),
     })),
     onTop: { id: "on-top", text: "Keep above other windows", checked: settings.islandStaysOnTop, action: () => actions.setStaysOnTop(!settings.islandStaysOnTop) },
+    toTaskbar: { id: "to-taskbar", text: "Move to the taskbar", action: () => actions.setHome("taskbar") },
+    toNotifications: { id: "to-notifications", text: "Show only in notifications", action: () => actions.setHome("notifications") },
     reset: { id: "reset", text: "Move to the top centre", action: actions.moveToTopCentre },
     settings: { id: "settings", text: "Settings…", action: actions.openSettings },
     close: { id: "close", text: "Close the widget", action: actions.close },
@@ -48,6 +51,8 @@ export async function showIslandMenu(settings: Pick<AppSettings, "islandShape" |
       shape,
       await CheckMenuItem.new(entries.onTop),
       await MenuItem.new(entries.reset),
+      await MenuItem.new(entries.toTaskbar),
+      await MenuItem.new(entries.toNotifications),
       await PredefinedMenuItem.new({ item: "Separator" }),
       await MenuItem.new(entries.settings),
       await MenuItem.new(entries.close),

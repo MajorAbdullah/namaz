@@ -582,6 +582,36 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.18);
   isolation: isolate;
 }
+/* Windows: where the banner comes from depends on where the widget lives. */
+.banner-wait {
+  visibility: hidden;
+}
+.banner-left {
+  animation: banner-from-left 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.banner-bottom {
+  animation: banner-from-bottom 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes banner-from-left {
+  from {
+    clip-path: inset(0 100% 0 0 round 22px);
+    transform: translateX(-28px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 22px);
+    transform: none;
+  }
+}
+@keyframes banner-from-bottom {
+  from {
+    clip-path: inset(100% 0 0 0 round 22px);
+    transform: translateY(36px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 22px);
+    transform: none;
+  }
+}
 .banner-body {
   position: relative;
   display: flex;

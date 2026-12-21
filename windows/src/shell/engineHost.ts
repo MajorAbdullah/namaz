@@ -8,7 +8,7 @@ import { notify } from "../platform/notifications";
 import { isWindows } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 import { loadJSON, saveJSON } from "../platform/storage";
-import { Tray } from "./tray";
+import { Tray, glanceText } from "./tray";
 import { coverWanted, WindowManager } from "./windows";
 
 async function quit(): Promise<void> {
@@ -47,7 +47,11 @@ export async function runEngine(): Promise<void> {
   engine.subscribe((snapshot) => {
     void publishState(snapshot);
     windows.sync(snapshot, coverWanted(snapshot, engine.warning?.urgency ?? Urgency.calm));
-    void tray.update(snapshot.menuBarTitle, snapshot.ringing !== null);
+    const glance =
+      isWindows() && snapshot.settings.widgetHome === "taskbar" && engine && engine.glanceRemaining !== null
+        ? { text: glanceText(engine.glanceRemaining), color: engine.warning ? "#e5384a" : "#4cc9f0" }
+        : null;
+    void tray.update(snapshot.menuBarTitle, snapshot.ringing !== null, glance);
   });
 
   await onCommand((command) => engine.dispatch(command));

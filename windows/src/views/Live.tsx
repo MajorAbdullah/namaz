@@ -6,7 +6,7 @@ import { onEvent, publishEvent, sendCommand } from "../platform/bus";
 import { importCustomSound, importedSoundName } from "../platform/audio";
 import { isCoverQuitKey, isWindows } from "../platform/os";
 import { isTauri } from "../platform/runtime";
-import { currentWindow, observeSize, dragIsland, isDragGesture, placeAbove, placeIsland, placeTopCenter, rememberIslandPosition, placeWidget, rememberWidgetPosition, setWindowSize } from "../shell/windowing";
+import { currentWindow, observeSize, dragIsland, isDragGesture, placeAbove, placeBanner, placeIsland, placeTopCenter, rememberIslandPosition, placeWidget, rememberWidgetPosition, setWindowSize } from "../shell/windowing";
 import { AlarmBanner } from "./Banner";
 import { PrayerCard, cardLayout } from "./Card";
 import { TakeoverContent } from "./Cover";
@@ -175,8 +175,16 @@ export function WidgetWindow() {
 
 export function BannerWindow() {
   const snapshot = useReady();
+  const home = isWindows() ? (snapshot?.settings.widgetHome ?? "screen") : "screen";
+  // Beside the taskbar or the notification panel the banner appears only once it is in place, and
+  // then comes out of the edge it belongs to.
+  const [placed, setPlaced] = useState(home === "screen");
   const ref = useFitWindow("banner", async (width, height) => {
-    await placeTopCenter(width, height, 12);
+    if (home === "screen") await placeTopCenter(width, height, 12);
+    else {
+      await placeBanner(home, width, height);
+      setPlaced(true);
+    }
   });
   if (!snapshot?.ringing) return null;
   const event = snapshot.ringing;
@@ -189,7 +197,7 @@ export function BannerWindow() {
   const detail = isPrayer ? `It's time to pray in ${place}.` : "The time for Fajr has ended.";
   return (
     <div ref={ref} class="fit">
-      <AlarmBanner title={title} detail={detail} period={prayer} onStop={() => send({ type: "stopAlarm" })} />
+      <AlarmBanner motion={!placed ? "wait" : home === "taskbar" ? "bottom" : home === "notifications" ? "left" : undefined} title={title} detail={detail} period={prayer} onStop={() => send({ type: "stopAlarm" })} />
     </div>
   );
 }

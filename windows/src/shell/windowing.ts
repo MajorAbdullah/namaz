@@ -65,6 +65,30 @@ export async function monitorBounds(): Promise<{ x: number; y: number; width: nu
   }));
 }
 
+/**
+ * Where the alarm banner opens on Windows. Beside the taskbar it rises out of its corner, just
+ * above it; for the notification panel it comes out of the middle of the left edge.
+ */
+export function bannerSpot(home: "screen" | "taskbar" | "notifications", area: Box, width: number, height: number): { x: number; y: number } {
+  const margin = 12;
+  if (home === "taskbar") return { x: area.x + area.width - width - margin, y: area.y + area.height - height - margin };
+  if (home === "notifications") return { x: area.x + margin, y: area.y + Math.round((area.height - height) / 2) };
+  return { x: area.x + Math.round((area.width - width) / 2), y: area.y + 12 };
+}
+
+/** Puts the banner where `bannerSpot` says, on the main screen. */
+export async function placeBanner(home: "screen" | "taskbar" | "notifications", width: number, height: number): Promise<void> {
+  if (!isTauri) return;
+  const { getCurrentWindow, LogicalPosition, LogicalSize } = await api();
+  const bounds = await primaryArea();
+  const window = getCurrentWindow();
+  await window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)));
+  if (bounds && shouldPosition(await sessionKind())) {
+    const spot = bannerSpot(home, bounds, width, height);
+    await window.setPosition(new LogicalPosition(spot.x, spot.y));
+  }
+}
+
 /** Puts this window at the top centre of the main screen, hanging `gap` below its top edge. */
 export async function placeTopCenter(width: number, height: number, gap: number): Promise<void> {
   if (!isTauri) return;
