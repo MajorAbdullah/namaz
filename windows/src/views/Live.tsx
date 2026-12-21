@@ -4,9 +4,9 @@ import { PrayedLog, type PauseLength, PrayerEvent, Urgency } from "../core";
 import { PrayerWarning } from "../app";
 import { onEvent, publishEvent, sendCommand } from "../platform/bus";
 import { importCustomSound, importedSoundName } from "../platform/audio";
-import { isCoverQuitKey, isWindows, islandHoverDelays } from "../platform/os";
+import { isCoverQuitKey, isWindows, islandCollapsedSize, islandHoverDelays } from "../platform/os";
 import { isTauri } from "../platform/runtime";
-import { currentWindow, observeSize, dragIsland, isDragGesture, placeAbove, placeIsland, placeTopCenter, pointerIsOverWindow, rememberIslandPosition, resetIslandPosition, placeWidget, rememberWidgetPosition, setClickThrough, setWindowSize } from "../shell/windowing";
+import { currentWindow, observeSize, dragIsland, isDragGesture, placeAbove, placeIsland, isCentred, placeTopCenter, pointerIsOverWindow, rememberIslandPosition, resetIslandPosition, placeWidget, rememberWidgetPosition, setClickThrough, setWindowSize } from "../shell/windowing";
 import { AlarmBanner } from "./Banner";
 import { PrayerCard, cardLayout } from "./Card";
 import { TakeoverContent } from "./Cover";
@@ -39,8 +39,9 @@ export function IslandWindow() {
   const [peeking, setPeeking] = useState(false);
   const [open, setOpen] = useState(false);
   // Windows: where the closed island sits in a window that was pushed back onto the screen.
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const offsetNow = useRef({ x: 0, y: 0 });
+  // Null while the island is simply centred in its window, which is nearly always.
+  const [offset, setOffset] = useState<{ x: number; y: number } | null>(null);
+  const offsetNow = useRef<{ x: number; y: number } | null>(null);
   const [placing, setPlacing] = useState(false);
   const previousUrgency = useRef<Urgency>(Urgency.calm);
   const shrink = useRef<ReturnType<typeof setTimeout>>();
@@ -65,21 +66,24 @@ export function IslandWindow() {
   const wantOpen = hovering || peeking || ringing;
 
   /**
-   * Sizes and places the window, and keeps the island at its place inside it. When that place
-   * changes, the island is hidden across the move, since the window and what it shows cannot change
-   * together; otherwise it would be seen jumping, or sliding in from the side.
+   * Sizes and places the window, and keeps the island at its place inside it. Only a window that has
+   * been pushed back from a screen edge puts the island off-centre; then, and only then, it is hidden
+   * across the move, since the window and what it shows cannot change together, or it would be seen
+   * jumping, or sliding in from the side. Everywhere else the island just grows from its centre.
    */
   const placeWindow = async (size: { width: number; height: number }) => {
     let hidden = false;
+    const pill = islandCollapsedSize();
     const placed = await placeIsland(size.width, size.height, ISLAND.gap, async (next) => {
-      if (!isWindows() || (next.x === offsetNow.current.x && next.y === offsetNow.current.y)) return;
+      if (!isWindows() || (offsetNow.current === null && isCentred(next, size.width, pill.width))) return;
       hidden = true;
       setPlacing(true);
       await pause(50);
     });
     if (placed) {
-      offsetNow.current = placed;
-      setOffset(placed);
+      const off = isCentred(placed, size.width, pill.width) ? null : placed;
+      offsetNow.current = off;
+      setOffset(off);
     }
     if (hidden) {
       await pause(50);
@@ -191,7 +195,7 @@ export function IslandWindow() {
       <IslandContent
         content={content}
         expanded={open}
-        offset={isWindows() ? offset : undefined}
+        offset={isWindows() && offset ? offset : undefined}
         placing={placing}
         onPrayed={(event) => send({ type: "setPrayed", prayed: true, event })}
         onStop={() => send({ type: "stopAlarm" })}

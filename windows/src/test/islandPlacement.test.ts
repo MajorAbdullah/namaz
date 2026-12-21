@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAppMove, isDragGesture, islandTopLeft , fitInside, pillOffset } from "../shell/windowing";
+import { isAppMove, isDragGesture, islandTopLeft , fitInside, isCentred, pillOffset } from "../shell/windowing";
 
 const primary = { x: 0, y: 0, width: 1000, height: 800 };
 
@@ -56,5 +56,19 @@ describe("keeping the open island on the screen", () => {
 
   it("aligns a box bigger than the screen to its top-left", () => {
     expect(fitInside({ x: 50, y: 50, width: 3000, height: 2000 }, screen)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("when the island needs placing by hand", () => {
+  it("is centred in a window that opened round it with room to spare", () => {
+    // A 168-wide pill in the middle of the screen, opened to 400: 116 pixels either side.
+    expect(isCentred({ x: 116, y: 0 }, 400, 168)).toBe(true);
+    expect(isCentred({ x: 0, y: 0 }, 168, 168)).toBe(true);
+  });
+
+  it("is not when the window was pushed back from an edge", () => {
+    expect(isCentred({ x: 232, y: 0 }, 400, 168)).toBe(false);
+    expect(isCentred({ x: 0, y: 0 }, 400, 168)).toBe(false);
+    expect(isCentred({ x: 116, y: 124 }, 400, 164)).toBe(false);
   });
 });

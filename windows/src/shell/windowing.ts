@@ -94,6 +94,15 @@ export function fitInside(box: Box, area: Box): { x: number; y: number } {
  * screen: the pill stays exactly where the user put it, and the open island grows out of it
  * towards the room there is. Zero when the window was not moved.
  */
+/**
+ * Whether the closed island sits in the middle of its window, as it does when the window opened
+ * round it with room to spare. Then it is simply centred, and nothing needs hiding or placing by
+ * hand; only a window pushed back from an edge puts it elsewhere.
+ */
+export function isCentred(offset: { x: number; y: number }, windowWidth: number, pillWidth: number): boolean {
+  return Math.abs(offset.x - (windowWidth - pillWidth) / 2) <= 1 && Math.abs(offset.y) <= 1;
+}
+
 export function pillOffset(pillTopLeft: { x: number; y: number }, windowTopLeft: { x: number; y: number }): { x: number; y: number } {
   return { x: Math.round(pillTopLeft.x - windowTopLeft.x), y: Math.round(pillTopLeft.y - windowTopLeft.y) };
 }
@@ -236,8 +245,11 @@ export async function placeIsland(
   // The page may need to hide the island across the move: the window and the island inside it
   // cannot be changed at the same instant.
   if (offset && beforeMove) await beforeMove(offset);
-  await window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)));
-  if (position) await window.setPosition(new LogicalPosition(position.x, position.y));
+  // Sent together, so the window is not seen at its new size in its old place for a frame.
+  await Promise.all([
+    window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height))),
+    position ? window.setPosition(new LogicalPosition(position.x, position.y)) : Promise.resolve(),
+  ]);
   return offset;
 }
 
