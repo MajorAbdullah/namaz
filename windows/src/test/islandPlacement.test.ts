@@ -19,12 +19,12 @@ describe("where the island goes", () => {
 
 describe("which island moves are the user's", () => {
   it("ignores the echo of the app's own placing", () => {
-    expect(isAppMove({ x: 401, y: 9 }, { x: 400, y: 10 })).toBe(true);
+    expect(isAppMove({ x: 401, y: 9 }, [{ x: 400, y: 10 }])).toBe(true);
   });
 
   it("counts a move away from where the app put it", () => {
-    expect(isAppMove({ x: 410, y: 10 }, { x: 400, y: 10 })).toBe(false);
-    expect(isAppMove({ x: 400, y: 10 }, null)).toBe(false);
+    expect(isAppMove({ x: 410, y: 10 }, [{ x: 400, y: 10 }])).toBe(false);
+    expect(isAppMove({ x: 400, y: 10 }, [])).toBe(false);
   });
 
   it("treats a press without movement as a click, not a drag", () => {

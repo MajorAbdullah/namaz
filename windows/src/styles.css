@@ -410,6 +410,12 @@ button {
 .island-open {
   border-radius: 22px;
 }
+/* While the window is moved or resized the island waits, unseen and unanimated, rather than slide into place. */
+.island-placing,
+.island-placing * {
+  opacity: 0;
+  transition: none !important;
+}
 /* Windows, closed: a small capsule. */
 .island-capsule {
   border-radius: 14px;

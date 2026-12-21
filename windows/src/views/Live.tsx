@@ -16,6 +16,7 @@ import { type SettingsActions, SettingsContent, type SettingsTab } from "./Setti
 import { scheduleFor, useCardContent, useNow, useSnapshot } from "./hooks";
 
 const send = (command: Command) => void sendCommand(command);
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Starts a window's content from nothing, showing nothing until the engine has spoken. */
 function useReady(): Snapshot | null {
@@ -39,6 +40,8 @@ export function IslandWindow() {
   const [open, setOpen] = useState(false);
   // Windows: where the closed island sits in a window that was pushed back onto the screen.
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const offsetNow = useRef({ x: 0, y: 0 });
+  const [placing, setPlacing] = useState(false);
   const previousUrgency = useRef<Urgency>(Urgency.calm);
   const shrink = useRef<ReturnType<typeof setTimeout>>();
   const pressedAt = useRef<{ x: number; y: number } | null>(null);
@@ -60,6 +63,29 @@ export function IslandWindow() {
   }, [urgency]);
 
   const wantOpen = hovering || peeking || ringing;
+
+  /**
+   * Sizes and places the window, and keeps the island at its place inside it. When that place
+   * changes, the island is hidden across the move, since the window and what it shows cannot change
+   * together; otherwise it would be seen jumping, or sliding in from the side.
+   */
+  const placeWindow = async (size: { width: number; height: number }) => {
+    let hidden = false;
+    const placed = await placeIsland(size.width, size.height, ISLAND.gap, async (next) => {
+      if (!isWindows() || (next.x === offsetNow.current.x && next.y === offsetNow.current.y)) return;
+      hidden = true;
+      setPlacing(true);
+      await pause(50);
+    });
+    if (placed) {
+      offsetNow.current = placed;
+      setOffset(placed);
+    }
+    if (hidden) {
+      await pause(50);
+      setPlacing(false);
+    }
+  };
 
   // Windows only: the pointer must rest on the closed island for a moment before it opens, and may
   // slip off it briefly without it closing, so passing over it on the way to a tab does nothing.
@@ -107,8 +133,7 @@ export function IslandWindow() {
     if (wantOpen) {
       // Make room first, then let the island grow into it.
       const size = islandSize(true, ringing);
-      void placeIsland(size.width, size.height, ISLAND.gap)
-        .then((placed) => placed && setOffset(placed))
+      void placeWindow(size)
         .catch(() => {})
         .finally(() => setOpen(true));
     } else if (open) {
@@ -117,15 +142,11 @@ export function IslandWindow() {
       // not left covering what is beneath it.
       shrink.current = setTimeout(() => {
         const size = islandSize(false, false);
-        void placeIsland(size.width, size.height, ISLAND.gap)
-          .then((placed) => placed && setOffset(placed))
-          .catch(() => {});
+        void placeWindow(size).catch(() => {});
       }, 450);
     } else {
       const size = islandSize(false, false);
-      void placeIsland(size.width, size.height, ISLAND.gap)
-        .then((placed) => placed && setOffset(placed))
-        .catch(() => {});
+      void placeWindow(size).catch(() => {});
     }
     return () => shrink.current && clearTimeout(shrink.current);
   }, [wantOpen, ringing]);
@@ -171,6 +192,7 @@ export function IslandWindow() {
         content={content}
         expanded={open}
         offset={isWindows() ? offset : undefined}
+        placing={placing}
         onPrayed={(event) => send({ type: "setPrayed", prayed: true, event })}
         onStop={() => send({ type: "stopAlarm" })}
       />

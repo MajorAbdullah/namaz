@@ -114,9 +114,27 @@ export function islandTopLeft(
   return { x: primary.x + (primary.width - width) / 2, y: primary.y + gap };
 }
 
-/** Where the app last put the island itself, in physical pixels, and when the user last moved it. */
-let islandTarget: { x: number; y: number } | null = null;
+/**
+ * Where the app has lately put the island itself, in physical pixels. A move is reported some time
+ * after it is made, so a placement soon followed by another (the island opening and closing) must
+ * not make the first one's report look like the user's doing.
+ */
+let islandTargets: { x: number; y: number; at: number }[] = [];
+const TARGET_MEMORY_MS = 3000;
 let islandDraggedAt = -Infinity;
+
+/** Until when moves count as the user's drag. Set when a drag starts and kept up while it moves. */
+let userDragUntil = -Infinity;
+const DRAG_START_GRACE_MS = 1500;
+const DRAG_QUIET_MS = 800;
+
+/** Where the closed island sits in its window as last placed, for saving its place from an open one. */
+let islandOffset: { x: number; y: number } | null = null;
+
+/** Windows parks a minimized window far off screen; that is not a place the user chose. */
+export function isParkedPosition(position: { x: number; y: number }): boolean {
+  return position.x <= -30000 || position.y <= -30000;
+}
 
 /** How long after a user move the app leaves the island's position alone, so it does not jump mid-drag. */
 export const ISLAND_SETTLE_MS = 500;
@@ -128,8 +146,8 @@ let settleTimer: ReturnType<typeof setTimeout> | undefined;
  * Whether a reported move (physical pixels) is just the echo of the app's own setPosition. Saving
  * that would pin the fallback top-centre spot as if the user had chosen it.
  */
-export function isAppMove(reported: { x: number; y: number }, target: { x: number; y: number } | null): boolean {
-  return target !== null && Math.abs(reported.x - target.x) <= 2 && Math.abs(reported.y - target.y) <= 2;
+export function isAppMove(reported: { x: number; y: number }, targets: readonly { x: number; y: number }[]): boolean {
+  return targets.some((target) => Math.abs(reported.x - target.x) <= 2 && Math.abs(reported.y - target.y) <= 2);
 }
 
 /** Whether the pointer has moved far enough since the press to mean a drag rather than a click. */
@@ -152,6 +170,7 @@ function readAnchor(): { x: number; y: number } | null {
 /** Starts a drag of the island by the pointer. Linux and Windows; a failure just leaves the island where it is. */
 export async function dragIsland(): Promise<void> {
   if (!isTauri || !islandIsMovable()) return;
+  userDragUntil = Date.now() + DRAG_START_GRACE_MS;
   try {
     await (await api()).getCurrentWindow().startDragging();
   } catch {
@@ -169,7 +188,12 @@ export async function dragIsland(): Promise<void> {
  * when the window was left alone mid-drag), so the page can keep it where it was and let it grow
  * towards the room there is.
  */
-export async function placeIsland(width: number, height: number, gap: number): Promise<{ x: number; y: number } | null> {
+export async function placeIsland(
+  width: number,
+  height: number,
+  gap: number,
+  beforeMove?: (offset: { x: number; y: number }) => Promise<void> | void,
+): Promise<{ x: number; y: number } | null> {
   if (!isTauri) return null;
   if (!islandIsMovable()) {
     await placeTopCenter(width, height, gap);
@@ -186,14 +210,16 @@ export async function placeIsland(width: number, height: number, gap: number): P
   if (dragging) settleTimer = setTimeout(() => void placeIsland(width, height, gap).catch(() => {}), ISLAND_SETTLE_MS - sinceDrag);
   const bounds = dragging ? null : await primaryArea();
   const saved = readAnchor();
-  const onScreen = saved && bounds ? await isReachable(saved.x - width / 2, saved.y, width, height, availableMonitors) : false;
+  // Whether the island can still be found is a matter of the closed island, which is what the saved
+  // point is, not of the window it opens into: that may reach past the bottom of the screen.
+  const pill = isWindows() ? islandCollapsedSize() : { width, height };
+  const onScreen = saved && bounds ? await isReachable(saved.x - pill.width / 2, saved.y, pill.width, pill.height, availableMonitors) : false;
   let target = bounds ? islandTopLeft(saved, width, gap, bounds, onScreen) : null;
   let offset: { x: number; y: number } | null = dragging ? null : { x: 0, y: 0 };
   if (isWindows() && target && bounds) {
     // Keep the whole window on the screen the island is on, not the main one by default.
     const screen = (await containingArea(target.x + width / 2, target.y, availableMonitors)) ?? bounds;
     const fitted = fitInside({ x: target.x, y: target.y, width, height }, screen);
-    const pill = islandCollapsedSize();
     if (width > pill.width) offset = pillOffset({ x: target.x + (width - pill.width) / 2, y: target.y }, fitted);
     target = fitted;
   }
@@ -202,8 +228,14 @@ export async function placeIsland(width: number, height: number, gap: number): P
   // logical pixels into physical ones with the scale of the monitor it is on, not the primary's.
   if (position) {
     const scale = await window.scaleFactor();
-    islandTarget = { x: Math.round(position.x * scale), y: Math.round(position.y * scale) };
+    const now = Date.now();
+    islandTargets = islandTargets.filter((old) => now - old.at < TARGET_MEMORY_MS);
+    islandTargets.push({ x: Math.round(position.x * scale), y: Math.round(position.y * scale), at: now });
   }
+  if (offset) islandOffset = offset;
+  // The page may need to hide the island across the move: the window and the island inside it
+  // cannot be changed at the same instant.
+  if (offset && beforeMove) await beforeMove(offset);
   await window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)));
   if (position) await window.setPosition(new LogicalPosition(position.x, position.y));
   return offset;
@@ -216,6 +248,7 @@ export async function resetIslandPosition(width: number, height: number, gap: nu
   } catch {
     // Nothing was saved to forget.
   }
+  islandOffset = null;
   await placeIsland(width, height, gap);
 }
 
@@ -252,14 +285,24 @@ export async function rememberIslandPosition(): Promise<() => void> {
   const window = getCurrentWindow();
   let latest = 0;
   return window.onMoved(async ({ payload }) => {
-    if (isAppMove(payload, islandTarget)) return;
-    islandDraggedAt = Date.now();
+    // Only a drag the user started moves the saved place: not the app's own moves (reported late),
+    // not Windows parking a minimized window off screen, not a screen being plugged or unplugged.
+    const now = Date.now();
+    if (now > userDragUntil || isParkedPosition(payload) || isAppMove(payload, islandTargets.filter((target) => now - target.at < TARGET_MEMORY_MS))) return;
+    userDragUntil = now + DRAG_QUIET_MS;
+    islandDraggedAt = now;
     const move = ++latest;
     try {
       const [scale, size] = await Promise.all([window.scaleFactor(), window.outerSize()]);
       // A drag reports many moves, and their answers can come back out of order; keep the last.
       if (move !== latest) return;
-      localStorage.setItem("islandAnchor", JSON.stringify({ x: payload.x / scale + size.width / scale / 2, y: payload.y / scale }));
+      // Dragged open, the island's place is that of the closed island inside the window.
+      const pill = islandCollapsedSize();
+      const open = isWindows() && islandOffset !== null && size.width / scale > pill.width + 1;
+      const anchor = open
+        ? { x: payload.x / scale + islandOffset!.x + pill.width / 2, y: payload.y / scale + islandOffset!.y }
+        : { x: payload.x / scale + size.width / scale / 2, y: payload.y / scale };
+      localStorage.setItem("islandAnchor", JSON.stringify(anchor));
     } catch {
       // Not saving one move only means the island comes back to the previous spot.
     }

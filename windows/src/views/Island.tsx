@@ -40,6 +40,7 @@ export function IslandContent({
   onPrayed = () => {},
   onStop = () => {},
   offset,
+  placing = false,
 }: {
   content: CardContent;
   expanded: boolean;
@@ -47,6 +48,8 @@ export function IslandContent({
   onStop?: () => void;
   /** Windows: where the closed island sits within its window, when the window had to be moved back onto the screen. */
   offset?: { x: number; y: number };
+  /** Hidden for an instant while the window is being moved, so the island is never seen out of place. */
+  placing?: boolean;
 }) {
   const ringing = content.headline.kind === "ringing";
   const size = islandSize(expanded, ringing);
@@ -59,7 +62,7 @@ export function IslandContent({
 
   return (
     <div
-      class={`island ${expanded ? "island-open" : ""} ${capsule ? "island-capsule" : ""}`}
+      class={`island ${expanded ? "island-open" : ""} ${capsule ? "island-capsule" : ""} ${placing ? "island-placing" : ""}`}
       style={{
         width: `${size.width}px`,
         height: `${size.height}px`,
