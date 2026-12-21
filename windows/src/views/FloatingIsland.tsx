@@ -1,0 +1,190 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { Urgency, type PrayerEvent } from "../core";
+import { sendCommand } from "../platform/bus";
+import { islandCollapsedSize, islandHoverDelays, islandWindowSize } from "../platform/os";
+import { HOVER_START, hoverStep } from "../shell/hover";
+import { dragIsland, isDragGesture, placeIsland, pointerInWindow, rememberIslandPosition, resetIslandPosition, setClickThrough } from "../shell/windowing";
+import { ISLAND, IslandContent, islandSize } from "./Island";
+import { useCardContent, useNow, useSnapshot } from "./hooks";
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** How often the pointer is looked for. Fast enough that a dwell of under half a second is judged to the tenth. */
+const WATCH_MS = 60;
+
+/** How long the island's window must have sat still, after being dragged, before it is put right. */
+const SETTLE_MS = 700;
+
+/**
+ * The island on Windows. Its window never changes size or place when the island opens or closes:
+ * it is always big enough for the island open, sits where the island's place puts it, and lets
+ * clicks through to whatever is beneath everywhere except on the island itself. Opening and
+ * closing are then only things drawn inside the window, which cannot flicker, slide or hiccup the
+ * way resizing and moving a transparent window does. Mac and Linux keep the original island.
+ */
+export function FloatingIsland() {
+  const snapshot = useSnapshot();
+  const now = useNow(snapshot);
+  const content = useCardContent(snapshot, now);
+  const [hovered, setHovered] = useState(false);
+  const [peeking, setPeeking] = useState(false);
+  // Where the closed island sits in the window: in the middle unless the window had to be pushed back from a screen edge.
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [placing, setPlacing] = useState(false);
+  const previousUrgency = useRef<Urgency>(Urgency.calm);
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+
+  const ringing = content?.headline.kind === "ringing";
+  const urgency = content?.urgency ?? Urgency.calm;
+  const open = hovered || peeking || ringing;
+  const clickThrough = snapshot?.settings.islandClickThrough === true;
+
+  const pill = islandCollapsedSize();
+  const panel = islandSize(true, ringing);
+  // Opening from the bottom of the screen, the island grows upward, so it still covers where it was.
+  const panelTop = Math.min(offset.y, Math.max(0, offset.y + pill.height - panel.height));
+
+  // A warning that begins or grows more urgent opens the island for a moment, so the change of
+  // colour is not missed.
+  useEffect(() => {
+    if (urgency > previousUrgency.current) {
+      setPeeking(true);
+      const stop = setTimeout(() => setPeeking(false), 6000);
+      previousUrgency.current = urgency;
+      return () => clearTimeout(stop);
+    }
+    previousUrgency.current = urgency;
+  }, [urgency]);
+
+  // What the watcher below needs to know, which it cannot get from a render that is already over.
+  const live = useRef({ open, offset, pill, panel, panelTop, clickThrough });
+  live.current = { open, offset, pill, panel, panelTop, clickThrough };
+
+  /** Puts the window where the island's place says, and learns where the island then sits in it. */
+  const place = useRef(async (reset = false) => {
+    const win = islandWindowSize();
+    let hidden = false;
+    // The window and what it shows cannot change at one instant, so if the island's place in it
+    // changes, the island waits out the move unseen rather than be caught jumping.
+    const hide = async (next: { x: number; y: number }) => {
+      const current = live.current.offset;
+      if (Math.abs(next.x - current.x) < 1 && Math.abs(next.y - current.y) < 1) return;
+      hidden = true;
+      setPlacing(true);
+      await pause(50);
+    };
+    const placed = reset ? await resetIslandPosition(win.width, win.height, ISLAND.gap) : await placeIsland(win.width, win.height, ISLAND.gap, hide);
+    if (placed) setOffset({ x: Math.round(placed.x), y: Math.round(placed.y) });
+    if (hidden) {
+      await pause(50);
+      setPlacing(false);
+    }
+  }).current;
+
+  useEffect(() => {
+    void place().catch(() => {});
+    let cancelled = false;
+    let stop = () => {};
+    void rememberIslandPosition()
+      .then((unlisten) => (cancelled ? unlisten() : (stop = unlisten)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, []);
+
+  // Watches the pointer: opens and closes the island by it, lets clicks through everywhere but on
+  // the island, and puts the window right after the island has been dragged to a new place.
+  useEffect(() => {
+    const delays = islandHoverDelays();
+    let stopped = false;
+    let busy = false;
+    let state = HOVER_START;
+    let ignoring: boolean | null = null;
+    let lastWindow: { x: number; y: number } | null = null;
+    let movedAt = 0;
+    const tick = async () => {
+      if (busy || stopped) return;
+      busy = true;
+      try {
+        const at = await pointerInWindow();
+        if (!at || stopped) return;
+        const here = live.current;
+        const box = here.open
+          ? { x: 0, y: here.panelTop, width: here.panel.width, height: here.panel.height }
+          : { x: here.offset.x, y: here.offset.y, width: here.pill.width, height: here.pill.height };
+        const inside = at.x >= box.x && at.x < box.x + box.width && at.y >= box.y && at.y < box.y + box.height;
+
+        const next = hoverStep(state, inside, Date.now(), delays);
+        if (next.hovered !== state.hovered) setHovered(next.hovered);
+        state = next;
+
+        // Everything but the island lets clicks through. With "let clicks pass through while closed"
+        // chosen, the closed island does too: it still opens when the pointer rests on it.
+        const wantIgnore = !inside || (!here.open && here.clickThrough);
+        if (wantIgnore !== ignoring) {
+          ignoring = wantIgnore;
+          void setClickThrough(wantIgnore);
+        }
+
+        // The window moved without the app moving it: the island was dragged. Once it has sat
+        // still for a moment, put the window right (back inside the screen) and keep the island put.
+        if (lastWindow && (lastWindow.x !== at.window.x || lastWindow.y !== at.window.y)) movedAt = Date.now();
+        lastWindow = at.window;
+        if (movedAt && Date.now() - movedAt >= SETTLE_MS && !pressedAt.current) {
+          movedAt = 0;
+          await place();
+          const after = await pointerInWindow();
+          lastWindow = after ? after.window : null;
+        }
+      } finally {
+        busy = false;
+      }
+    };
+    const timer = setInterval(() => void tick().catch(() => {}), WATCH_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, []);
+
+  if (!content) return null;
+  return (
+    <div
+      class="window-fill"
+      onContextMenu={(event) => event.preventDefault()}
+      // The island can be moved by dragging it, except by its buttons, and put back by double-clicking.
+      onDblClick={(event) => {
+        if ((event.target as Element).closest("button")) return;
+        const win = islandWindowSize();
+        void resetIslandPosition(win.width, win.height, ISLAND.gap)
+          .then((placed) => placed && setOffset({ x: Math.round(placed.x), y: Math.round(placed.y) }))
+          .catch(() => {});
+      }}
+      onMouseDown={(event) => {
+        pressedAt.current = event.button === 0 && !(event.target as Element).closest("button") ? { x: event.screenX, y: event.screenY } : null;
+      }}
+      onMouseMove={(event) => {
+        // Only a press that moves is a drag, so a click on the island stays a click.
+        const from = pressedAt.current;
+        if (!from || (event.buttons & 1) === 0) return void (pressedAt.current = null);
+        if (isDragGesture(from, { x: event.screenX, y: event.screenY })) {
+          pressedAt.current = null;
+          void dragIsland();
+        }
+      }}
+      onMouseUp={() => (pressedAt.current = null)}
+    >
+      <IslandContent
+        content={content}
+        expanded={open}
+        offset={offset}
+        panelTop={panelTop}
+        placing={placing}
+        onPrayed={(event: PrayerEvent) => sendCommand({ type: "setPrayed", prayed: true, event })}
+        onStop={() => sendCommand({ type: "stopAlarm" })}
+      />
+    </div>
+  );
+}

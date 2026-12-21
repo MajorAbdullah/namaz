@@ -3,7 +3,7 @@ import type { Snapshot } from "../app";
 import { Urgency } from "../core";
 import { BROWSER_ARGS, isTauri } from "../platform/runtime";
 import { onEvent, publishEvent } from "../platform/bus";
-import { coverOffersQuit, islandCollapsedSize, isWindows, sessionKind, shouldPosition } from "../platform/os";
+import { coverOffersQuit, islandCollapsedSize, islandWindowSize, isWindows, sessionKind, shouldPosition } from "../platform/os";
 import { monitorBounds } from "./windowing";
 
 type Options = Record<string, unknown>;
@@ -103,7 +103,7 @@ export class WindowManager {
     // browser's tabs. An alarm still raises it, so it is never missed.
     const islandOnTop = !isWindows() || settings.islandStaysOnTop || ringing !== null;
     if (islandWanted) {
-      const island = await ensure("island", { ...FLOATING, url: "index.html?w=island", ...islandCollapsedSize(), alwaysOnTop: islandOnTop });
+      const island = await ensure("island", { ...FLOATING, url: "index.html?w=island", ...(isWindows() ? islandWindowSize() : islandCollapsedSize()), alwaysOnTop: islandOnTop });
       if (isWindows() && this.islandOnTop !== islandOnTop) await island.setAlwaysOnTop(islandOnTop).catch(() => {});
       this.islandOnTop = islandOnTop;
     } else if (this.state.island) {

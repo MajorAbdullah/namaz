@@ -24,6 +24,14 @@ export function islandCollapsedSize(userAgent?: string): { width: number; height
 }
 
 /**
+ * Windows: the island's window is always this big, room for the island open, and never changes size.
+ * What is not the island lets clicks through, so it covers nothing it does not draw.
+ */
+export function islandWindowSize(): { width: number; height: number } {
+  return { width: 400, height: 200 };
+}
+
+/**
  * How long the pointer must rest on the island before it opens, and how long it may be away before
  * it closes again. On Windows the island hangs over the top of other apps' windows, where the
  * pointer often passes on the way to a tab or a menu, so opening is not immediate and a brief slip

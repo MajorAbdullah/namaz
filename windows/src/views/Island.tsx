@@ -19,12 +19,14 @@ export const ISLAND = {
 
 /** The height of the bar across the top of the open island, which the details sit under. */
 const OPEN_BAR_HEIGHT = 30;
+const WINDOWS_EXTRA_HEIGHT = 18;
 
 export function islandSize(expanded: boolean, ringing: boolean) {
   if (!expanded) return islandCollapsedSize();
   return {
     width: ISLAND.expandedWidth,
-    height: OPEN_BAR_HEIGHT + (ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight),
+    // Windows gives the details a little more room: the strip of times needs space under it too.
+    height: OPEN_BAR_HEIGHT + (ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight) + (isWindows() ? WINDOWS_EXTRA_HEIGHT : 0),
   };
 }
 
@@ -40,6 +42,7 @@ export function IslandContent({
   onPrayed = () => {},
   onStop = () => {},
   offset,
+  panelTop = 0,
   placing = false,
 }: {
   content: CardContent;
@@ -48,6 +51,8 @@ export function IslandContent({
   onStop?: () => void;
   /** Windows: where the closed island sits within its window, when the window had to be moved back onto the screen. */
   offset?: { x: number; y: number };
+  /** Windows: where the top of the open island is in its window, lower than the top when it opens upward from the bottom of the screen. */
+  panelTop?: number;
   /** Hidden for an instant while the window is being moved, so the island is never seen out of place. */
   placing?: boolean;
 }) {
@@ -67,7 +72,7 @@ export function IslandContent({
         width: `${size.width}px`,
         height: `${size.height}px`,
         // Closed, it stays where it was in a window that had to move; open, it fills the window.
-        ...(offset ? { margin: expanded ? "0" : `${offset.y}px 0 0 ${offset.x}px` } : {}),
+        ...(offset ? { margin: expanded ? `${panelTop}px 0 0 0` : `${offset.y}px 0 0 ${offset.x}px` } : {}),
       }}
     >
       {urgencyColor(content.urgency) && (

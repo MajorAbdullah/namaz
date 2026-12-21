@@ -4,19 +4,19 @@ import { PrayedLog, type PauseLength, PrayerEvent, Urgency } from "../core";
 import { PrayerWarning } from "../app";
 import { onEvent, publishEvent, sendCommand } from "../platform/bus";
 import { importCustomSound, importedSoundName } from "../platform/audio";
-import { isCoverQuitKey, isWindows, islandCollapsedSize, islandHoverDelays } from "../platform/os";
+import { isCoverQuitKey, isWindows } from "../platform/os";
 import { isTauri } from "../platform/runtime";
-import { currentWindow, observeSize, dragIsland, isDragGesture, placeAbove, placeIsland, isCentred, placeTopCenter, pointerIsOverWindow, rememberIslandPosition, resetIslandPosition, placeWidget, rememberWidgetPosition, setClickThrough, setWindowSize } from "../shell/windowing";
+import { currentWindow, observeSize, dragIsland, isDragGesture, placeAbove, placeIsland, placeTopCenter, rememberIslandPosition, placeWidget, rememberWidgetPosition, setWindowSize } from "../shell/windowing";
 import { AlarmBanner } from "./Banner";
 import { PrayerCard, cardLayout } from "./Card";
 import { TakeoverContent } from "./Cover";
+import { FloatingIsland } from "./FloatingIsland";
 import { ISLAND, IslandContent, islandSize } from "./Island";
 import { PopoverContent } from "./Popover";
 import { type SettingsActions, SettingsContent, type SettingsTab } from "./Settings";
 import { scheduleFor, useCardContent, useNow, useSnapshot } from "./hooks";
 
 const send = (command: Command) => void sendCommand(command);
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Starts a window's content from nothing, showing nothing until the engine has spoken. */
 function useReady(): Snapshot | null {
@@ -31,22 +31,21 @@ export async function quitApp(): Promise<void> {
 
 // ---- Island ---------------------------------------------------------------------------------
 
+/** Windows has its own island, which never resizes its window; everywhere else it is this one. */
 export function IslandWindow() {
+  return isWindows() ? <FloatingIsland /> : <ClassicIslandWindow />;
+}
+
+function ClassicIslandWindow() {
   const snapshot = useReady();
   const now = useNow(snapshot);
   const content = useCardContent(snapshot, now);
   const [hovering, setHovering] = useState(false);
   const [peeking, setPeeking] = useState(false);
   const [open, setOpen] = useState(false);
-  // Windows: where the closed island sits in a window that was pushed back onto the screen.
-  // Null while the island is simply centred in its window, which is nearly always.
-  const [offset, setOffset] = useState<{ x: number; y: number } | null>(null);
-  const offsetNow = useRef<{ x: number; y: number } | null>(null);
-  const [placing, setPlacing] = useState(false);
   const previousUrgency = useRef<Urgency>(Urgency.calm);
   const shrink = useRef<ReturnType<typeof setTimeout>>();
   const pressedAt = useRef<{ x: number; y: number } | null>(null);
-  const hoverTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const ringing = content?.headline.kind === "ringing";
   const urgency = content?.urgency ?? Urgency.calm;
@@ -64,80 +63,12 @@ export function IslandWindow() {
   }, [urgency]);
 
   const wantOpen = hovering || peeking || ringing;
-
-  /**
-   * Sizes and places the window, and keeps the island at its place inside it. Only a window that has
-   * been pushed back from a screen edge puts the island off-centre; then, and only then, it is hidden
-   * across the move, since the window and what it shows cannot change together, or it would be seen
-   * jumping, or sliding in from the side. Everywhere else the island just grows from its centre.
-   */
-  const placeWindow = async (size: { width: number; height: number }) => {
-    let hidden = false;
-    const pill = islandCollapsedSize();
-    const placed = await placeIsland(size.width, size.height, ISLAND.gap, async (next) => {
-      if (!isWindows() || (offsetNow.current === null && isCentred(next, size.width, pill.width))) return;
-      hidden = true;
-      setPlacing(true);
-      await pause(50);
-    });
-    if (placed) {
-      const off = isCentred(placed, size.width, pill.width) ? null : placed;
-      offsetNow.current = off;
-      setOffset(off);
-    }
-    if (hidden) {
-      await pause(50);
-      setPlacing(false);
-    }
-  };
-
-  // Windows only: the pointer must rest on the closed island for a moment before it opens, and may
-  // slip off it briefly without it closing, so passing over it on the way to a tab does nothing.
-  const delays = islandHoverDelays();
-  const pointerEnters = (event: MouseEvent) => {
-    clearTimeout(hoverTimer.current);
-    // A pointer that arrives with a button held is carrying something across, not asking to open.
-    if (delays.open > 0 && event.buttons !== 0) return;
-    if (delays.open === 0 || hovering) setHovering(true);
-    else hoverTimer.current = setTimeout(() => setHovering(true), delays.open);
-  };
-  const pointerLeaves = () => {
-    clearTimeout(hoverTimer.current);
-    if (delays.close === 0) setHovering(false);
-    else hoverTimer.current = setTimeout(() => setHovering(false), delays.close);
-  };
-  useEffect(() => () => clearTimeout(hoverTimer.current), []);
-
-  // Windows only, if chosen: while closed the island lets clicks through to the window beneath, so
-  // it can never block a browser tab. A window that lets clicks through hears nothing from the
-  // pointer, so the system's pointer position is watched instead, and the island opens, and takes
-  // clicks again, once the pointer has rested on it.
-  const passThrough = isWindows() && snapshot?.settings.islandClickThrough === true && !wantOpen && !open;
-  useEffect(() => {
-    void setClickThrough(passThrough);
-    if (!passThrough) return;
-    let since = 0;
-    let checking = false;
-    const watch = setInterval(async () => {
-      if (checking) return;
-      checking = true;
-      try {
-        if (await pointerIsOverWindow()) {
-          since ||= Date.now();
-          if (Date.now() - since >= delays.open) setHovering(true);
-        } else since = 0;
-      } finally {
-        checking = false;
-      }
-    }, 100);
-    return () => clearInterval(watch);
-  }, [passThrough]);
   useEffect(() => {
     if (shrink.current) clearTimeout(shrink.current);
     if (wantOpen) {
       // Make room first, then let the island grow into it.
       const size = islandSize(true, ringing);
-      void placeWindow(size)
+      void placeIsland(size.width, size.height, ISLAND.gap)
         .catch(() => {})
         .finally(() => setOpen(true));
     } else if (open) {
@@ -146,11 +77,11 @@ export function IslandWindow() {
       // not left covering what is beneath it.
       shrink.current = setTimeout(() => {
         const size = islandSize(false, false);
-        void placeWindow(size).catch(() => {});
+        void placeIsland(size.width, size.height, ISLAND.gap);
       }, 450);
     } else {
       const size = islandSize(false, false);
-      void placeWindow(size).catch(() => {});
+      void placeIsland(size.width, size.height, ISLAND.gap);
     }
     return () => shrink.current && clearTimeout(shrink.current);
   }, [wantOpen, ringing]);
@@ -168,17 +99,9 @@ export function IslandWindow() {
   }, []);
   if (!content) return null;
   return (
-    <div class="window-fill" onMouseEnter={pointerEnters} onMouseLeave={pointerLeaves} onContextMenu={(event) => event.preventDefault()}
-      // Windows and Linux (dragIsland does nothing on Mac): the island can be moved, except by its buttons.
-      // Double-clicking it sends it back to the top centre.
-      onDblClick={(event) => {
-        if (!isWindows() || (event.target as Element).closest("button")) return;
-        const size = islandSize(open, ringing);
-        void resetIslandPosition(size.width, size.height, ISLAND.gap).catch(() => {});
-      }}
+    <div class="window-fill" onMouseEnter={() => setHovering(true)} onMouseLeave={() => setHovering(false)} onContextMenu={(event) => event.preventDefault()}
+      // Linux only (dragIsland does nothing elsewhere): the island can be moved, except by its buttons.
       onMouseDown={(event) => {
-        // Picking the island up is not pointing at it to open it.
-        clearTimeout(hoverTimer.current);
         pressedAt.current = event.button === 0 && !(event.target as Element).closest("button") ? { x: event.screenX, y: event.screenY } : null;
       }}
       onMouseMove={(event) => {
@@ -195,8 +118,6 @@ export function IslandWindow() {
       <IslandContent
         content={content}
         expanded={open}
-        offset={isWindows() && offset ? offset : undefined}
-        placing={placing}
         onPrayed={(event) => send({ type: "setPrayed", prayed: true, event })}
         onStop={() => send({ type: "stopAlarm" })}
       />

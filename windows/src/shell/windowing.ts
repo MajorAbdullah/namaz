@@ -254,14 +254,14 @@ export async function placeIsland(
 }
 
 /** Forgets where the user left the island, so it goes back to the top centre of the main screen. */
-export async function resetIslandPosition(width: number, height: number, gap: number): Promise<void> {
+export async function resetIslandPosition(width: number, height: number, gap: number): Promise<{ x: number; y: number } | null> {
   try {
     localStorage.removeItem("islandAnchor");
   } catch {
     // Nothing was saved to forget.
   }
   islandOffset = null;
-  await placeIsland(width, height, gap);
+  return placeIsland(width, height, gap);
 }
 
 /**
@@ -274,6 +274,23 @@ export async function setClickThrough(through: boolean): Promise<void> {
     await (await api()).getCurrentWindow().setIgnoreCursorEvents(through);
   } catch {
     // Without it the island simply stays clickable.
+  }
+}
+
+/**
+ * Where the system pointer is, in logical pixels from this window's top-left corner, with the
+ * window's own place (physical pixels) so a move of the window can be noticed. A window that lets
+ * clicks through hears nothing from the pointer, so this is how it is found.
+ */
+export async function pointerInWindow(): Promise<{ x: number; y: number; window: { x: number; y: number } } | null> {
+  if (!isTauri) return null;
+  try {
+    const { getCurrentWindow, cursorPosition } = await api();
+    const window = getCurrentWindow();
+    const [cursor, position, scale] = await Promise.all([cursorPosition(), window.outerPosition(), window.scaleFactor()]);
+    return { x: (cursor.x - position.x) / scale, y: (cursor.y - position.y) / scale, window: { x: position.x, y: position.y } };
+  } catch {
+    return null;
   }
 }
 

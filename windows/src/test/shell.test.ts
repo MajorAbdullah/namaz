@@ -100,3 +100,15 @@ describe("island on Windows", () => {
     );
   });
 });
+
+describe("the Windows island's window", () => {
+  it("is big enough for the island open, ringing too, whatever the scale", async () => {
+    const { islandWindowSize } = await import("../platform/os");
+    const { islandSize } = await import("../views/Island");
+    const win = islandWindowSize();
+    const ringing = islandSize(true, true);
+    expect(win.width).toBeGreaterThanOrEqual(ringing.width);
+    // The user agent of the test run is not Windows, so the extra Windows height is not counted here.
+    expect(win.height).toBeGreaterThanOrEqual(ringing.height + 18);
+  });
+});
