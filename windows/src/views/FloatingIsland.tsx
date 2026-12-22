@@ -5,7 +5,8 @@ import { islandCollapsedSize, islandHoverDelays, islandWindowSize, setIslandShap
 import { publishEvent } from "../platform/bus";
 import { showIslandMenu } from "../shell/islandMenu";
 import { HOVER_START, hoverStep } from "../shell/hover";
-import { distanceToBox, dragIsland, isDragGesture, nextLookIn, placeIsland, rememberIslandPosition, resetIslandPosition, setClickThrough, watchPointer, type PointerWatch } from "../shell/windowing";
+import { POINTER_FAR_MS, distanceToBox, dragIsland, isDragGesture, nextLookIn, placeIsland, rememberIslandPosition, resetIslandPosition, setClickThrough, watchPointer, type PointerWatch } from "../shell/windowing";
+import { isTauri } from "../platform/runtime";
 import { clockHands } from "./analogClock";
 import { ISLAND, IslandContent, islandSize } from "./Island";
 import { useCardContent, useNow, useSnapshot } from "./hooks";
@@ -55,14 +56,16 @@ export function FloatingIsland() {
   // A warning that begins or grows more urgent opens the island for a moment, so the change of
   // colour is not missed.
   useEffect(() => {
-    if (urgency > previousUrgency.current) {
-      setPeeking(true);
-      const stop = setTimeout(() => setPeeking(false), 6000);
-      previousUrgency.current = urgency;
-      return () => clearTimeout(stop);
-    }
+    if (urgency > previousUrgency.current) setPeeking(true);
     previousUrgency.current = urgency;
   }, [urgency]);
+  // The moment ends by itself. Its own effect, so a change of urgency during it (Prayed pressed
+  // while it is open, say) cannot cancel the closing and leave the island open for good.
+  useEffect(() => {
+    if (!peeking) return;
+    const stop = setTimeout(() => setPeeking(false), 6000);
+    return () => clearTimeout(stop);
+  }, [peeking]);
 
   // What the watcher below needs to know, which it cannot get from a render that is already over.
   const live = useRef({ open, offset, pill, panel, panelTop, clickThrough });
@@ -122,6 +125,27 @@ export function FloatingIsland() {
     let movedAt = 0;
     let watch: PointerWatch | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // The app's native side says when the pointer comes within reach of the island's window and
+    // when it leaves. While it is away and the island is shut, the island does not look at all.
+    let near = true;
+    let resting = false;
+    const unlisteners: (() => void)[] = [];
+    const setNear = (value: boolean) => {
+      near = value;
+      if (near && resting && !stopped) {
+        resting = false;
+        loop();
+      }
+    };
+    if (isTauri) {
+      void (async () => {
+        const [{ listen }, { invoke }] = await Promise.all([import("@tauri-apps/api/event"), import("@tauri-apps/api/core")]);
+        const unlisten = await listen<boolean>("island-near", ({ payload }) => setNear(payload));
+        if (stopped) return unlisten();
+        unlisteners.push(unlisten);
+        setNear(await invoke<boolean>("island_near").catch(() => true));
+      })().catch(() => {});
+    }
     // Looked for often while the pointer is on or near the island (or the island is open, held or
     // being moved), and only now and then while it is far away, which is nearly all the time.
     let delay = 60;
@@ -175,7 +199,10 @@ export function FloatingIsland() {
       void tick()
         .catch(() => {})
         .finally(() => {
-          if (!stopped) timer = setTimeout(loop, delay);
+          if (stopped) return;
+          // Far from the island and nothing going on: wait to be told the pointer is near.
+          if (!near && delay === POINTER_FAR_MS) return void (resting = true);
+          timer = setTimeout(loop, delay);
         });
     };
     loop();
@@ -183,6 +210,7 @@ export function FloatingIsland() {
       stopped = true;
       clearTimeout(timer);
       watch?.stop();
+      unlisteners.forEach((unlisten) => unlisten());
     };
   }, []);
 

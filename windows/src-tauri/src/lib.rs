@@ -62,6 +62,80 @@ fn session_kind() -> &'static str {
     }
 }
 
+/// Whether the pointer is near the island's window now, for an island page that has just loaded
+/// and has not yet heard. Elsewhere than Windows the island always watches for itself.
+#[tauri::command]
+fn island_near() -> bool {
+    #[cfg(windows)]
+    return island::NEAR.load(std::sync::atomic::Ordering::Relaxed);
+    #[cfg(not(windows))]
+    true
+}
+
+/// Windows: tells the island when the pointer comes near it and when it goes away, so the island
+/// can stop looking for the pointer itself while it is far away, which is nearly all the time.
+/// Looking here is two calls to Windows and wakes nothing else; the island's own look goes through
+/// the web view, the browser process and this one.
+#[cfg(windows)]
+mod island {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+    use tauri::{AppHandle, Emitter, Manager};
+    use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect, IsWindowVisible};
+
+    pub static NEAR: AtomicBool = AtomicBool::new(true);
+
+    /// How often to look, and how far around the window counts as near, in physical pixels. The
+    /// margin is wide enough that a quick pointer is seen before it reaches the island.
+    const EVERY: Duration = Duration::from_millis(100);
+    const MARGIN: i32 = 260;
+
+    pub fn near(point: (i32, i32), window: (i32, i32, i32, i32), margin: i32) -> bool {
+        let (left, top, right, bottom) = window;
+        point.0 >= left - margin && point.0 < right + margin && point.1 >= top - margin && point.1 < bottom + margin
+    }
+
+    pub fn watch(handle: AppHandle) {
+        std::thread::spawn(move || {
+            let mut window: Option<isize> = None;
+            let mut told: Option<bool> = None;
+            loop {
+                std::thread::sleep(EVERY);
+                if handle.get_webview_window("island").is_none() {
+                    window = None;
+                    told = None;
+                    continue;
+                }
+                // Asked once per island window: asking Tauri goes through the main thread.
+                if window.is_none() {
+                    window = handle.get_webview_window("island").and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize);
+                    told = None;
+                }
+                let Some(hwnd) = window else { continue };
+                let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                let mut point = POINT { x: 0, y: 0 };
+                // SAFETY: plain reads of a window handle that may have gone, which Windows reports.
+                let found = unsafe { GetWindowRect(hwnd as HWND, &mut rect) } != 0;
+                if !found {
+                    window = None;
+                    continue;
+                }
+                let visible = unsafe { IsWindowVisible(hwnd as HWND) } != 0;
+                let pointed = unsafe { GetCursorPos(&mut point) } != 0;
+                // Where the pointer cannot be read (a secure desktop), the island goes on watching.
+                let is_near = !pointed || (visible && near((point.x, point.y), (rect.left, rect.top, rect.right, rect.bottom), MARGIN));
+                NEAR.store(is_near, Ordering::Relaxed);
+                if told != Some(is_near) {
+                    if handle.emit_to("island", "island-near", is_near).is_ok() {
+                        told = Some(is_near);
+                    }
+                }
+            }
+        });
+    }
+}
+
 /// Quits the whole app. The windows cannot, since the hidden one that runs it must outlive them.
 #[tauri::command]
 fn quit_app(app: AppHandle) {
@@ -98,7 +172,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![diagnostics, quit_app, session_kind])
+        .invoke_handler(tauri::generate_handler![diagnostics, quit_app, session_kind, island_near])
         .setup(|app| {
             // A native tick about once a second. The window that keeps time is hidden, and a
             // hidden web view may hold back its own timers, but not messages sent to it.
@@ -107,6 +181,8 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(1));
                 let _ = handle.emit("beat", ());
             });
+            #[cfg(windows)]
+            island::watch(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -126,6 +202,16 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn the_pointer_is_near_inside_the_margin_and_not_beyond() {
+        let window = (100, 0, 500, 200);
+        assert!(island::near((300, 100), window, 260));
+        assert!(island::near((100 - 260, 459), window, 260));
+        assert!(!island::near((100 - 261, 100), window, 260));
+        assert!(!island::near((300, 200 + 260), window, 260));
+    }
     use std::collections::HashMap;
 
     fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {

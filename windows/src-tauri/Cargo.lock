@@ -2170,6 +2170,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "webkit2gtk",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
