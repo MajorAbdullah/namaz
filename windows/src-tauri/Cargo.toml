@@ -26,9 +26,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 # Windows: where the pointer is and where the island's window is, asked of Windows directly, so
-# watching for the pointer costs next to nothing while it is far from the island.
+# watching for the pointer costs next to nothing while it is far from the island; and a hook into
+# Windows' own drag, so a dragged window stops at the screen's edge.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 # The web view Tauri 2 uses on Linux, to let the adhan play without a click.
 [target.'cfg(target_os = "linux")'.dependencies]

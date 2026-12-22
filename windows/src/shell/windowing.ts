@@ -176,10 +176,34 @@ function readAnchor(): { x: number; y: number } | null {
   return null;
 }
 
+/**
+ * Windows: asks the app's native side to stop this window, inside Windows' own drag, where `grip`
+ * (logical pixels within the window; null for the whole window) meets the screen's edge. Moving it
+ * back afterwards instead fights the drag, which moves it straight out again, and it shakes.
+ */
+async function keepOnScreen(grip: Box | null): Promise<void> {
+  if (!isTauri || !isWindows()) return;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("keep_on_screen", { grip });
+  } catch {
+    // The move-back below still keeps the window on screen, if less smoothly.
+  }
+}
+
+/**
+ * How far past an edge (logical pixels) a dragged window must be found before the page moves it
+ * back. On Windows the drag itself stops at the edge, so only rounding is left, and moving the
+ * window then would only make it twitch.
+ */
+const pushThreshold = () => (isWindows() ? 2 : 0.5);
+
 /** Starts a drag of the island by the pointer. Linux and Windows; a failure just leaves the island where it is. */
 export async function dragIsland(): Promise<void> {
   if (!isTauri || !islandIsMovable()) return;
   userDragUntil = Date.now() + DRAG_START_GRACE_MS;
+  // What must stay on screen is the closed island, wherever it sits in the window.
+  await keepOnScreen({ ...(islandOffset ?? { x: 0, y: 0 }), ...islandCollapsedSize() });
   try {
     await (await api()).getCurrentWindow().startDragging();
   } catch {
@@ -412,14 +436,14 @@ export async function rememberIslandPosition(): Promise<() => void> {
       const pill = islandCollapsedSize();
       const open = isWindows() && islandOffset !== null && size.width / scale > pill.width + 1;
       let at = { x: payload.x / scale, y: payload.y / scale };
-      // The island never leaves the screen, not even while it is being dragged: whatever goes
-      // past an edge is put back at once.
+      // The island never leaves the screen, not even while it is being dragged. On Windows the
+      // drag stops at the edge by itself; elsewhere whatever goes past one is put back at once.
       const box = open
         ? { x: at.x + islandOffset!.x, y: at.y + islandOffset!.y, width: pill.width, height: pill.height }
         : { x: at.x, y: at.y, width: size.width / scale, height: size.height / scale };
       const push = await pushBackOnScreen(box);
       if (move !== latest) return;
-      if (Math.abs(push.dx) > 0.5 || Math.abs(push.dy) > 0.5) {
+      if (Math.abs(push.dx) > pushThreshold() || Math.abs(push.dy) > pushThreshold()) {
         at = { x: at.x + push.dx, y: at.y + push.dy };
         const { LogicalPosition } = await api();
         islandTargets.push({ x: Math.round(at.x * scale), y: Math.round(at.y * scale), at: Date.now() });
@@ -507,6 +531,7 @@ export async function rememberWidgetPosition(): Promise<() => void> {
   if (!isTauri) return () => {};
   const { getCurrentWindow } = await api();
   const window = getCurrentWindow();
+  await keepOnScreen(null);
   let latest = 0;
   return window.onMoved(async ({ payload }) => {
     const move = ++latest;
@@ -515,7 +540,7 @@ export async function rememberWidgetPosition(): Promise<() => void> {
     // The card never leaves the screen, even while being dragged.
     const push = await pushBackOnScreen({ x: at.x, y: at.y, width: size.width / scale, height: size.height / scale });
     if (move !== latest) return;
-    if (Math.abs(push.dx) > 0.5 || Math.abs(push.dy) > 0.5) {
+    if (Math.abs(push.dx) > pushThreshold() || Math.abs(push.dy) > pushThreshold()) {
       at = { x: at.x + push.dx, y: at.y + push.dy };
       const { LogicalPosition } = await api();
       await window.setPosition(new LogicalPosition(Math.round(at.x), Math.round(at.y)));
