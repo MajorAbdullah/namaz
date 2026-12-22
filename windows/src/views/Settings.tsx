@@ -198,7 +198,15 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
           </select>
         </Field>
         {/* Only the options for the widget that is showing: the card's for a card, the island's for the island. */}
-        {settings.showsWidget && settings.widgetLayout !== "island" && (
+        {!isWindows() && (
+          <Toggle
+            label="Keep the card above other windows"
+            checked={settings.widgetFloatsOnTop}
+            disabled={!settings.showsWidget || settings.widgetLayout === "island"}
+            onChange={(on) => actions.patch({ widgetFloatsOnTop: on })}
+          />
+        )}
+        {isWindows() && settings.showsWidget && settings.widgetLayout !== "island" && (
           <Toggle label="Keep the card above other windows" checked={settings.widgetFloatsOnTop} onChange={(on) => actions.patch({ widgetFloatsOnTop: on })} />
         )}
         {isWindows() && settings.showsWidget && settings.widgetLayout === "island" && (

@@ -86,7 +86,8 @@ export class WindowManager {
     if (isTauri) {
       void onEvent("popover-hidden", () => {
         this.popoverHiddenAt = Date.now();
-        // A popover left unused gives back its memory; it is made again on the next click.
+        // Windows: a popover left unused gives back its memory; it is made again on the next click.
+        if (!isWindows()) return;
         clearTimeout(this.popoverCloser);
         this.popoverCloser = setTimeout(() => void this.closeIdlePopover(), POPOVER_KEEP_MS);
       });
@@ -115,7 +116,14 @@ export class WindowManager {
     // Windows: the island may be set not to float above other windows, since it can sit over a
     // browser's tabs. An alarm still raises it, so it is never missed.
     const islandOnTop = !isWindows() || settings.islandStaysOnTop || ringing !== null;
-    if (islandWanted) {
+    if (!isWindows()) {
+      // Mac and Linux, as before.
+      if (islandWanted && !this.state.island) {
+        await ensure("island", { ...FLOATING, url: "index.html?w=island", width: 224, height: 30, alwaysOnTop: true });
+      } else if (!islandWanted && this.state.island) {
+        await destroy("island");
+      }
+    } else if (islandWanted) {
       const island = await ensure("island", { ...FLOATING, url: "index.html?w=island", ...(isWindows() ? islandWindowSize() : islandCollapsedSize()), alwaysOnTop: islandOnTop });
       if (isWindows() && this.islandOnTop !== islandOnTop) await island.setAlwaysOnTop(islandOnTop).catch(() => {});
       this.islandOnTop = islandOnTop;
@@ -202,7 +210,7 @@ export class WindowManager {
       resizable: false,
       alwaysOnTop: true,
     });
-    this.popoverRequest = { anchor, at: Date.now() };
+    if (isWindows()) this.popoverRequest = { anchor, at: Date.now() };
     await publishEvent("popover-open", anchor);
   }
 

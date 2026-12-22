@@ -126,10 +126,8 @@ mod island {
                 // Where the pointer cannot be read (a secure desktop), the island goes on watching.
                 let is_near = !pointed || (visible && near((point.x, point.y), (rect.left, rect.top, rect.right, rect.bottom), MARGIN));
                 NEAR.store(is_near, Ordering::Relaxed);
-                if told != Some(is_near) {
-                    if handle.emit_to("island", "island-near", is_near).is_ok() {
-                        told = Some(is_near);
-                    }
+                if told != Some(is_near) && handle.emit_to("island", "island-near", is_near).is_ok() {
+                    told = Some(is_near);
                 }
             }
         });
@@ -139,6 +137,8 @@ mod island {
 /// The part of a window (logical pixels from its top-left corner) that must stay on screen while
 /// the window is dragged: the closed island inside the island's larger window, say.
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq)]
+// Read only by the Windows code below.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub struct Grip {
     x: f64,
     y: f64,

@@ -18,8 +18,6 @@ describe("the shell's configuration", () => {
       .map((entry: string | { identifier: string }) => (typeof entry === "string" ? entry : entry.identifier));
     for (const needed of [
       "core:tray:default",
-      // The tray icon is made from the app's own icon; without this the engine stops before it starts.
-      "core:app:allow-default-window-icon",
       "core:webview:allow-create-webview-window",
       "core:window:allow-set-fullscreen",
       "core:window:allow-destroy",
@@ -94,11 +92,12 @@ describe("island on Windows", () => {
     expect(islandIsMovable(macUA)).toBe(false);
   });
 
+  // The tray icon is made from the app's own icon; without this the engine stops before it starts.
   it("grants the Windows window permissions it needs", () => {
     const capability = JSON.parse(read("src-tauri/capabilities/windows.json"));
     expect(capability.platforms).toEqual(["windows"]);
     expect(capability.permissions).toEqual(
-      expect.arrayContaining(["core:window:allow-start-dragging", "core:window:allow-set-ignore-cursor-events", "core:window:allow-cursor-position"]),
+      expect.arrayContaining(["core:app:allow-default-window-icon", "core:window:allow-start-dragging", "core:window:allow-set-ignore-cursor-events", "core:window:allow-cursor-position"]),
     );
   });
 });

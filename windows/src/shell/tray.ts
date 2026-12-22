@@ -1,5 +1,5 @@
 import type { TrayIcon } from "@tauri-apps/api/tray";
-import { isLinux } from "../platform/os";
+import { isLinux, isWindows } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 
 export interface TrayActions {
@@ -72,11 +72,13 @@ export class Tray {
     const { Menu } = await import("@tauri-apps/api/menu");
     const { defaultWindowIcon } = await import("@tauri-apps/api/app");
 
-    // A page that reloads (as in development) must not leave its old icon behind or fail to make a new one.
-    try {
-      await (await TrayIcon.getById("namaz"))?.close();
-    } catch {
-      // There was none to replace.
+    // Windows: a page that reloads (as in development) must not leave its old icon behind or fail to make a new one.
+    if (isWindows()) {
+      try {
+        await (await TrayIcon.getById("namaz"))?.close();
+      } catch {
+        // There was none to replace.
+      }
     }
     const image = await defaultWindowIcon();
     if (image) {

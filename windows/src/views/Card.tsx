@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { Countdown, type CardContent, type Row, type WidgetLayout } from "../app";
 import { Urgency, type Prayer, type PrayerEvent, prayerName } from "../core";
+import { isWindows } from "../platform/os";
 import { Icon, prayerIcon } from "./icons";
 import { skyBackground, skyTheme, starField, urgencyColor, urgencyIcon } from "./theme";
 
@@ -172,7 +173,7 @@ export function TimesStrip({ rows }: { rows: Row[] }) {
             </span>
           )}
           {/* The current prayer's tile says so, where its icon would be, as the list's NOW does. The next one is the filled tile. */}
-          {row.state === "current" ? <span class="now now-strip">NOW</span> : <Icon name={prayerIcon(row.prayer)} size={16} />}
+          {row.state === "current" && isWindows() ? <span class="now now-strip">NOW</span> : <Icon name={prayerIcon(row.prayer)} size={16} />}
           <span class="column-name">{row.title}</span>
           <span class="column-time">{row.shortTime}</span>
         </div>

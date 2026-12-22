@@ -204,7 +204,7 @@ export function PopoverWindow() {
   // Hidden, the popover still runs (background windows are not slowed down, for the alarms' sake),
   // so its clock stops until it is shown again.
   const [visible, setVisible] = useState(false);
-  const now = useNow(snapshot, isTauri && !visible);
+  const now = useNow(snapshot, isTauri && isWindows() && !visible);
   const content = useCardContent(snapshot, now);
   const anchor = useRef<{ x: number; y: number } | null>(null);
   const shown = useRef(false);
@@ -232,8 +232,8 @@ export function PopoverWindow() {
     }).then((stop) => {
       if (cancelled) return stop();
       stops.push(stop);
-      // A popover made just now may have missed the request to open; this asks for it again.
-      void publishEvent("popover-ready");
+      // Windows: a popover made just now may have missed the request to open; this asks for it again.
+      if (isWindows()) void publishEvent("popover-ready");
     });
     // Like a menu: it goes away when the user clicks elsewhere.
     void currentWindow().then(async (window) => {

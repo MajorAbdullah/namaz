@@ -1,4 +1,4 @@
-import { islandCollapsedSize, islandIsMovable, isWindows, sessionKind, shouldPosition } from "../platform/os";
+import { islandCollapsedSize, isLinux, isWindows, sessionKind, shouldPosition } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 
 /**
@@ -200,7 +200,8 @@ const pushThreshold = () => (isWindows() ? 2 : 0.5);
 
 /** Starts a drag of the island by the pointer. Linux and Windows; a failure just leaves the island where it is. */
 export async function dragIsland(): Promise<void> {
-  if (!isTauri || !islandIsMovable()) return;
+  if (!isWindows()) return classicDragIsland();
+  if (!isTauri) return;
   userDragUntil = Date.now() + DRAG_START_GRACE_MS;
   // What must stay on screen is the closed island, wherever it sits in the window.
   await keepOnScreen({ ...(islandOffset ?? { x: 0, y: 0 }), ...islandCollapsedSize() });
@@ -228,8 +229,8 @@ export async function placeIsland(
   beforeMove?: (offset: { x: number; y: number }) => Promise<void> | void,
 ): Promise<{ x: number; y: number } | null> {
   if (!isTauri) return null;
-  if (!islandIsMovable()) {
-    await placeTopCenter(width, height, gap);
+  if (!isWindows()) {
+    await classicPlaceIsland(width, height, gap);
     return null;
   }
   const { getCurrentWindow, LogicalPosition, LogicalSize, availableMonitors } = await api();
@@ -416,7 +417,8 @@ export async function pointerIsOverWindow(): Promise<boolean> {
 
 /** Remembers where the user drags the island (its horizontal centre and top edge). Linux and Windows. */
 export async function rememberIslandPosition(): Promise<() => void> {
-  if (!isTauri || !islandIsMovable()) return () => {};
+  if (!isWindows()) return classicRememberIslandPosition();
+  if (!isTauri) return () => {};
   const { getCurrentWindow } = await api();
   const window = getCurrentWindow();
   let latest = 0;
@@ -461,6 +463,7 @@ export async function rememberIslandPosition(): Promise<() => void> {
 
 /** Where the user last left the desktop card, if that is still on a screen; otherwise its top right. */
 export async function placeWidget(width: number, height: number): Promise<void> {
+  if (!isWindows()) return classicPlaceWidget(width, height);
   if (!isTauri) return;
   const { getCurrentWindow, LogicalPosition, LogicalSize, availableMonitors } = await api();
   const window = getCurrentWindow();
@@ -528,6 +531,7 @@ async function containingArea(
 
 /** Remembers where the user drags the desktop card. */
 export async function rememberWidgetPosition(): Promise<() => void> {
+  if (!isWindows()) return classicRememberWidgetPosition();
   if (!isTauri) return () => {};
   const { getCurrentWindow } = await api();
   const window = getCurrentWindow();
@@ -546,6 +550,121 @@ export async function rememberWidgetPosition(): Promise<() => void> {
       await window.setPosition(new LogicalPosition(Math.round(at.x), Math.round(at.y)));
     }
     localStorage.setItem("widgetTopLeft", JSON.stringify(at));
+  });
+}
+
+// ---- Mac and Linux ---------------------------------------------------------------------------
+// The island and card as they were before the Windows changes, kept word for word so those
+// systems behave exactly as they always have. Only Windows takes the code above.
+
+/** Where the app last put the island itself, in physical pixels (Mac and Linux). */
+let islandTarget: { x: number; y: number } | null = null;
+
+/** Starts a drag of the island by the pointer. Linux only; a failure just leaves the island where it is. */
+async function classicDragIsland(): Promise<void> {
+  if (!isTauri || !isLinux()) return;
+  try {
+    await (await api()).getCurrentWindow().startDragging();
+  } catch {
+    // Nothing to do: the island stays put.
+  }
+}
+
+/**
+ * Like placeTopCenter, but on Linux the island stays where the user dragged it, since the desktop
+ * there lets windows be moved freely. Other systems keep the fixed top-centre spot. The anchor is
+ * kept in logical pixels, which assumes the screens share one scale factor.
+ */
+async function classicPlaceIsland(width: number, height: number, gap: number): Promise<void> {
+  if (!isTauri) return;
+  if (!isLinux()) return placeTopCenter(width, height, gap);
+  const { getCurrentWindow, LogicalPosition, LogicalSize, availableMonitors } = await api();
+  const window = getCurrentWindow();
+  clearTimeout(settleTimer);
+  // Mid-drag the window is the user's; resizing alone keeps it under the pointer. A size changed
+  // then (the island closing as the pointer leaves it) is centred on the drop point once the drag
+  // has settled, since nothing else would place it again.
+  const sinceDrag = Date.now() - islandDraggedAt;
+  const dragging = sinceDrag < ISLAND_SETTLE_MS;
+  if (dragging) settleTimer = setTimeout(() => void classicPlaceIsland(width, height, gap).catch(() => {}), ISLAND_SETTLE_MS - sinceDrag);
+  const bounds = dragging ? null : await primaryArea();
+  const saved = readAnchor();
+  const onScreen = saved && bounds ? await isReachable(saved.x - width / 2, saved.y, width, height, availableMonitors) : false;
+  const target = bounds ? islandTopLeft(saved, width, gap, bounds, onScreen) : null;
+  const position = bounds && target && shouldPosition(await sessionKind()) ? { x: Math.round(target.x), y: Math.round(target.y) } : null;
+  // Marked before resizing too, since a resize can also be reported as a move. The window turns
+  // logical pixels into physical ones with the scale of the monitor it is on, not the primary's.
+  if (position) {
+    const scale = await window.scaleFactor();
+    islandTarget = { x: Math.round(position.x * scale), y: Math.round(position.y * scale) };
+  }
+  await window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)));
+  if (position) await window.setPosition(new LogicalPosition(position.x, position.y));
+}
+
+/** Remembers where the user drags the island (its horizontal centre and top edge). Linux only. */
+async function classicRememberIslandPosition(): Promise<() => void> {
+  if (!isTauri || !isLinux()) return () => {};
+  const { getCurrentWindow } = await api();
+  const window = getCurrentWindow();
+  let latest = 0;
+  return window.onMoved(async ({ payload }) => {
+    if (isAppMove(payload, islandTarget ? [islandTarget] : [])) return;
+    islandDraggedAt = Date.now();
+    const move = ++latest;
+    try {
+      const [scale, size] = await Promise.all([window.scaleFactor(), window.outerSize()]);
+      // A drag reports many moves, and their answers can come back out of order; keep the last.
+      if (move !== latest) return;
+      localStorage.setItem("islandAnchor", JSON.stringify({ x: payload.x / scale + size.width / scale / 2, y: payload.y / scale }));
+    } catch {
+      // Not saving one move only means the island comes back to the previous spot.
+    }
+  });
+}
+
+/** Where the user last left the desktop card, if that is still on a screen; otherwise its top right. */
+async function classicPlaceWidget(width: number, height: number): Promise<void> {
+  if (!isTauri) return;
+  const { getCurrentWindow, LogicalPosition, LogicalSize, availableMonitors } = await api();
+  const window = getCurrentWindow();
+  await window.setSize(new LogicalSize(Math.ceil(width), Math.ceil(height)));
+  const bounds = await primaryArea();
+  let target: { x: number; y: number } | null = null;
+  try {
+    const saved = JSON.parse(localStorage.getItem("widgetTopLeft") ?? "null") as { x: number; y: number } | null;
+    if (saved && (await isReachable(saved.x, saved.y, width, height, availableMonitors))) target = saved;
+  } catch {
+    // An unreadable saved position is the same as none.
+  }
+  if (!target && bounds) target = { x: bounds.x + bounds.width - width - 24, y: bounds.y + 24 };
+  if (target && shouldPosition(await sessionKind())) await window.setPosition(new LogicalPosition(Math.round(target.x), Math.round(target.y)));
+}
+
+async function isReachable(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  availableMonitors: () => Promise<Parameters<typeof area>[0][]>,
+): Promise<boolean> {
+  for (const monitor of await availableMonitors()) {
+    const a = area(monitor);
+    const shownWidth = Math.min(x + width, a.x + a.width) - Math.max(x, a.x);
+    const shownHeight = Math.min(y + height, a.y + a.height) - Math.max(y, a.y);
+    if (shownWidth >= 80 && shownHeight >= 40) return true;
+  }
+  return false;
+}
+
+/** Remembers where the user drags the desktop card. */
+async function classicRememberWidgetPosition(): Promise<() => void> {
+  if (!isTauri) return () => {};
+  const { getCurrentWindow } = await api();
+  const window = getCurrentWindow();
+  return window.onMoved(async ({ payload }) => {
+    const scale = await window.scaleFactor();
+    localStorage.setItem("widgetTopLeft", JSON.stringify({ x: payload.x / scale, y: payload.y / scale }));
   });
 }
 
