@@ -4,12 +4,13 @@ import { PrayedLog, type PauseLength, PrayerEvent, Urgency } from "../core";
 import { PrayerWarning } from "../app";
 import { onEvent, publishEvent, sendCommand } from "../platform/bus";
 import { importCustomSound, importedSoundName } from "../platform/audio";
-import { isCoverQuitKey } from "../platform/os";
+import { isCoverQuitKey, isWindows } from "../platform/os";
 import { isTauri } from "../platform/runtime";
 import { currentWindow, observeSize, dragIsland, isDragGesture, placeAbove, placeIsland, placeTopCenter, rememberIslandPosition, placeWidget, rememberWidgetPosition, setWindowSize } from "../shell/windowing";
 import { AlarmBanner } from "./Banner";
 import { PrayerCard, cardLayout } from "./Card";
 import { TakeoverContent } from "./Cover";
+import { FloatingIsland } from "./FloatingIsland";
 import { ISLAND, IslandContent, islandSize } from "./Island";
 import { PopoverContent } from "./Popover";
 import { type SettingsActions, SettingsContent, type SettingsTab } from "./Settings";
@@ -30,7 +31,12 @@ export async function quitApp(): Promise<void> {
 
 // ---- Island ---------------------------------------------------------------------------------
 
+/** Windows has its own island, which never resizes its window; everywhere else it is this one. */
 export function IslandWindow() {
+  return isWindows() ? <FloatingIsland /> : <ClassicIslandWindow />;
+}
+
+function ClassicIslandWindow() {
   const snapshot = useReady();
   const now = useNow(snapshot);
   const content = useCardContent(snapshot, now);
@@ -195,7 +201,10 @@ const titleOf = eventTitle;
 
 export function PopoverWindow() {
   const snapshot = useReady();
-  const now = useNow(snapshot);
+  // Hidden, the popover still runs (background windows are not slowed down, for the alarms' sake),
+  // so its clock stops until it is shown again.
+  const [visible, setVisible] = useState(false);
+  const now = useNow(snapshot, isTauri && isWindows() && !visible);
   const content = useCardContent(snapshot, now);
   const anchor = useRef<{ x: number; y: number } | null>(null);
   const shown = useRef(false);
@@ -207,6 +216,7 @@ export function PopoverWindow() {
     const window = await currentWindow();
     if (!shown.current) {
       shown.current = true;
+      setVisible(true);
       await window?.show();
       await window?.setFocus();
     }
@@ -219,13 +229,19 @@ export function PopoverWindow() {
       anchor.current = point;
       shown.current = false;
       void place();
-    }).then((stop) => (cancelled ? stop() : stops.push(stop)));
+    }).then((stop) => {
+      if (cancelled) return stop();
+      stops.push(stop);
+      // Windows: a popover made just now may have missed the request to open; this asks for it again.
+      if (isWindows()) void publishEvent("popover-ready");
+    });
     // Like a menu: it goes away when the user clicks elsewhere.
     void currentWindow().then(async (window) => {
       const stop = await window?.onFocusChanged(({ payload: focused }) => {
         if (focused) return;
         void publishEvent("popover-hidden");
         shown.current = false;
+        setVisible(false);
         void window.hide();
       });
       if (stop) cancelled ? stop() : stops.push(stop);

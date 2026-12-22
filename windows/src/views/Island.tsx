@@ -2,8 +2,10 @@ import { type CardContent } from "../app";
 import { type PrayerEvent, prayerName } from "../core";
 import { PrayedButton, ProgressBar, StopButton, TimesStrip, breatheClass } from "./Card";
 import { Icon, prayerIcon } from "./icons";
+import { currentIslandShape, islandCollapsedSize, isWindows } from "../platform/os";
 import { Countdown } from "../app";
 import { skyTheme, urgencyColor, urgencyIcon } from "./theme";
+import type { ClockHands } from "./analogClock";
 
 /** The island's dimensions. Windows has no notch, so it is a pill that hangs a little below the top edge. */
 export const ISLAND = {
@@ -16,11 +18,22 @@ export const ISLAND = {
   gap: 6,
 } as const;
 
+/** The height of the bar across the top of the open island, which the details sit under. */
+const OPEN_BAR_HEIGHT = 30;
+/** Windows: what the details need to be of equal margin all round, which the Mac layout was a little short of. */
+const WINDOWS_DETAILS_HEIGHT = { calm: 148, ringing: 158 };
+/** Windows: open and not ringing, the bar is a headline, the prayer and its countdown as large as on the card. */
+const WINDOWS_HEADLINE_HEIGHT = 44;
+
 export function islandSize(expanded: boolean, ringing: boolean) {
-  if (!expanded) return ISLAND.collapsed;
+  if (!expanded) return islandCollapsedSize();
   return {
     width: ISLAND.expandedWidth,
-    height: ISLAND.collapsed.height + (ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight),
+    // Windows gives the details exactly the room they need, so the margin under the strip of times
+    // is the same as at its sides.
+    height:
+      (isWindows() && !ringing ? WINDOWS_HEADLINE_HEIGHT : OPEN_BAR_HEIGHT) +
+      (isWindows() ? (ringing ? WINDOWS_DETAILS_HEIGHT.ringing : WINDOWS_DETAILS_HEIGHT.calm) : ringing ? ISLAND.detailsHeightRinging : ISLAND.detailsHeight),
   };
 }
 
@@ -35,37 +48,67 @@ export function IslandContent({
   expanded,
   onPrayed = () => {},
   onStop = () => {},
+  offset,
+  panelTop = 0,
+  placing = false,
+  clock,
 }: {
   content: CardContent;
   expanded: boolean;
   onPrayed?: (event: PrayerEvent) => void;
   onStop?: () => void;
+  /** Windows: where the closed island sits within its window, when the window had to be moved back onto the screen. */
+  offset?: { x: number; y: number };
+  /** Windows: where the top of the open island is in its window, lower than the top when it opens upward from the bottom of the screen. */
+  panelTop?: number;
+  /** Hidden for an instant while the window is being moved, so the island is never seen out of place. */
+  placing?: boolean;
+  /** Windows, the analogue clock shape: the hands to draw behind the rest. */
+  clock?: ClockHands;
 }) {
   const ringing = content.headline.kind === "ringing";
   const size = islandSize(expanded, ringing);
   /** The colour of the part of the day, or of the warning while there is one. */
   const accent = urgencyColor(content.urgency) ?? skyTheme(content.period).glow;
   const warning = content.warning !== null;
+  /** Windows: closed, it is the shape the user chose. Open, it is the same island on every system. */
+  const closedOnWindows = isWindows() && !expanded;
+  const shape = closedOnWindows ? currentIslandShape() : "capsule";
+  /** The shapes with room for three lines: icon on top, time left in the middle, prayer at the bottom. */
+  const stacked = closedOnWindows && shape !== "capsule";
+  const capsule = closedOnWindows && !stacked;
+  /** Windows, open: the prayer and its countdown are the first thing read, so they are large. Ringing has its own large title below. */
+  const headline = isWindows() && expanded && !ringing;
+  const iconSize = headline ? 19 : 14;
   const next = content.rows.find((row) => row.state === "next");
 
   return (
     <div
-      class={`island ${expanded ? "island-open" : ""}`}
-      style={{ width: `${size.width}px`, height: `${size.height}px` }}
+      class={`island ${expanded ? "island-open" : ""} ${capsule ? "island-capsule" : ""} ${stacked ? `island-stacked island-shape-${shape}` : ""} ${headline ? "island-headline" : ""} ${placing ? "island-placing" : ""}`}
+      style={{
+        width: `${size.width}px`,
+        height: `${size.height}px`,
+        // Closed, it stays where it was in a window that had to move; open, it fills the window.
+        // A warning rings the round shapes in its colour, since they have no strip to spill light from.
+        ...(stacked && urgencyColor(content.urgency) ? { boxShadow: `inset 0 0 0 2px ${urgencyColor(content.urgency)}` } : {}),
+        ...(offset ? { margin: expanded ? `${panelTop}px 0 0 0` : `${offset.y}px 0 0 ${offset.x}px` } : {}),
+      }}
     >
-      {urgencyColor(content.urgency) && (
+      {urgencyColor(content.urgency) && !stacked && (
         // Light spilling from under the island, in the colour of the time left.
         <div
           class={`island-glow ${breatheClass(content.urgency)}`}
           style={{ background: `linear-gradient(to bottom, transparent, ${urgencyColor(content.urgency)}b3)` }}
         />
       )}
+      {stacked && <StackedFace content={content} accent={accent} shape={shape} clock={clock} />}
+      {!stacked && (
       <div class="island-bar">
         <div class="island-side island-left">
           {content.headline.kind === "upcoming" && (
             <>
               <span style={{ color: accent }} class="island-icon">
-                <Icon name={warning ? urgencyIcon(content.urgency) : next ? prayerIcon(next.prayer) : "moonStars"} size={14} />
+                <Icon name={warning ? urgencyIcon(content.urgency) : next ? prayerIcon(next.prayer) : "moonStars"} size={iconSize} />
               </span>
               {/* During a warning, only the prayer's name: the hourglass and the colour say the rest. */}
               <span class="island-title">{warning ? (content.openTitle ?? content.headline.title) : content.headline.title}</span>
@@ -91,6 +134,7 @@ export function IslandContent({
           {content.headline.kind === "unavailable" && <span>No times</span>}
         </div>
       </div>
+      )}
 
       {expanded && (
         <div class="island-details">
@@ -135,3 +179,48 @@ export function IslandContent({
   );
 }
 
+
+/**
+ * The closed island in a round, square or tall shape: the icon above, the time left in the middle
+ * and the prayer's name beneath, all drawn over an analogue clock when that is the shape.
+ */
+function StackedFace({ content, accent, shape, clock }: { content: CardContent; accent: string; shape: string; clock?: ClockHands }) {
+  const next = content.rows.find((row) => row.state === "next");
+  const warning = content.warning !== null;
+  const kind = content.headline.kind;
+  const icon = kind === "ringing" ? "bellRinging" : warning ? urgencyIcon(content.urgency) : next ? prayerIcon(next.prayer) : "moonStars";
+  const time = kind === "upcoming" ? Countdown.precise(content.remaining) : kind === "ringing" ? "now" : "No times";
+  const name = kind === "unavailable" ? "Namaz" : warning ? (content.openTitle ?? content.headline.title) : content.headline.title;
+  return (
+    <>
+      {shape.startsWith("clock") && clock && <ClockFace hands={clock} />}
+      <div class="island-stack">
+        <span style={{ color: accent }} class={`island-icon ${kind === "ringing" ? "ring-bell" : ""}`}>
+          <Icon name={icon} size={shape === "tall" ? 18 : 16} />
+        </span>
+        <span class="digits stack-time" style={{ color: urgencyColor(content.urgency) ?? "#fff" }}>
+          {time}
+        </span>
+        <span class="stack-name">{name}</span>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The clock behind the writing: a plain ring and two thick hands. The hands are dimmed so the icon,
+ * the time left and the prayer's name in front stay the first thing seen, but the hour hand is
+ * thick enough to be told from the minute hand at a glance.
+ */
+function ClockFace({ hands }: { hands: ClockHands }) {
+  const hand = (angle: number, from: number, to: number, width: number, opacity: number) => (
+    <line x1="50" y1={from} x2="50" y2={to} stroke="#fff" stroke-opacity={opacity} stroke-width={width} stroke-linecap="round" transform={`rotate(${angle} 50 50)`} />
+  );
+  return (
+    <svg class="island-clock" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="3" />
+      {hand(hands.hour, 50, 27, 6, 0.5)}
+      {hand(hands.minute, 50, 14, 4.5, 0.42)}
+    </svg>
+  );
+}

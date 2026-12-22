@@ -169,6 +169,29 @@ describe("end-of-time warning", () => {
   });
 });
 
+describe("warning toasts", () => {
+  const warnings = (calls: { notifications: { kind: string }[] }) => calls.notifications.filter((n) => n.kind === "warning").length;
+
+  it("posts one toast per step up, so the notification panel keeps a record", async () => {
+    const { engine, calls } = await engineBefore(20.5, "asr");
+    expect(warnings(calls)).toBe(0);
+    vi.advanceTimersByTime(31 * 1000); // into the twenty-minute stage
+    expect(warnings(calls)).toBe(1);
+    engine.refresh();
+    expect(warnings(calls)).toBe(1);
+    vi.advanceTimersByTime(5 * 60 * 1000); // fifteen minutes left
+    expect(warnings(calls)).toBe(2);
+  });
+
+  it("posts none when turned off", async () => {
+    const { engine, calls } = await engineBefore(20.5, "asr");
+    engine.dispatch({ type: "patchSettings", patch: { warningToasts: false } });
+    vi.advanceTimersByTime(31 * 1000);
+    expect(engine.warning?.urgency).toBe(Urgency.twenty);
+    expect(warnings(calls)).toBe(0);
+  });
+});
+
 describe("chimes", () => {
   it("sounds once per step up, not on easing off, and not again for the same stage", async () => {
     const { engine, calls } = await engineBefore(20.5, "asr");
@@ -260,7 +283,7 @@ describe("alarms", () => {
     await engine.start();
     engine.dispatch({ type: "patchSettings", patch: { reminderMinutes: 10 } });
     await vi.advanceTimersByTimeAsync(6 * 1000);
-    expect(fake.calls.notifications.map((n) => n.kind)).toEqual(["reminder"]);
+    expect(fake.calls.notifications.map((n) => n.kind).filter((kind) => kind !== "warning")).toEqual(["reminder"]);
     expect(engine.ringing).toBeNull();
   });
 

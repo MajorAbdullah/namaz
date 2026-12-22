@@ -28,6 +28,8 @@ export type AlarmSound =
 
 export type LocationMode = "automatic" | "manual";
 export type WidgetLayout = "island" | "compact" | "list";
+/** Windows: how the closed island looks. */
+export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock";
 export type MenuBarStyle = "nextPrayer" | "countdown" | "iconOnly";
 export type ClockStyle = "system" | "twelveHour" | "twentyFourHour";
 
@@ -61,6 +63,14 @@ export interface AppSettings {
   showsWidget: boolean;
   widgetLayout: WidgetLayout;
   widgetFloatsOnTop: boolean;
+  /** Windows: whether the island floats above other windows. An alarm or a warning still raises it. */
+  islandStaysOnTop: boolean;
+  /** Windows: while closed, the island lets clicks through to the window beneath, so it never blocks a tab. */
+  islandClickThrough: boolean;
+  /** Windows: the closed island as a capsule with the prayer and countdown, or one of the stacked shapes: icon, time left and prayer, one above the other. */
+  islandShape: IslandShape;
+  /** Windows: also post a toast, which stays in the notification panel, as a prayer's time runs out. */
+  warningToasts: boolean;
   menuBarStyle: MenuBarStyle;
   clockStyle: ClockStyle;
 }
@@ -84,6 +94,10 @@ export function defaultSettings(timeZone: string): AppSettings {
     showsWidget: true,
     widgetLayout: "island",
     widgetFloatsOnTop: false,
+    islandStaysOnTop: true,
+    islandClickThrough: false,
+    islandShape: "capsule",
+    warningToasts: true,
     menuBarStyle: "nextPrayer",
     clockStyle: "system",
   };
@@ -162,7 +176,9 @@ function readConfiguration(value: unknown, fallback: PrayerConfiguration): Praye
 export function readSettings(saved: unknown, timeZone: string): AppSettings {
   const settings = defaultSettings(timeZone);
   if (!isObject(saved)) return settings;
-  const source: Record<string, unknown> = saved;
+  const source: Record<string, unknown> = { ...saved };
+  // The other analogue clock designs were dropped; whichever was chosen becomes the one that is left.
+  if (["clockBold", "clockRing", "clockOpen"].includes(source.islandShape as string)) source.islandShape = "clock";
 
   function read<K extends keyof AppSettings>(key: K, valid: Guard<AppSettings[K]>) {
     const value = source[key as string];
@@ -187,6 +203,10 @@ export function readSettings(saved: unknown, timeZone: string): AppSettings {
   read("showsWidget", isBoolean);
   read("widgetLayout", oneOf(["island", "compact", "list"] as const));
   read("widgetFloatsOnTop", isBoolean);
+  read("islandStaysOnTop", isBoolean);
+  read("islandClickThrough", isBoolean);
+  read("islandShape", oneOf(["capsule", "circle", "squircle", "tall", "clock"] as const));
+  read("warningToasts", isBoolean);
   read("menuBarStyle", oneOf(["nextPrayer", "countdown", "iconOnly"] as const));
   read("clockStyle", oneOf(["system", "twelveHour", "twentyFourHour"] as const));
   return settings;

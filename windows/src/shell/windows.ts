@@ -3,7 +3,7 @@ import type { Snapshot } from "../app";
 import { Urgency } from "../core";
 import { BROWSER_ARGS, isTauri } from "../platform/runtime";
 import { onEvent, publishEvent } from "../platform/bus";
-import { coverOffersQuit, sessionKind, shouldPosition } from "../platform/os";
+import { coverOffersQuit, islandCollapsedSize, islandWindowSize, isWindows, sessionKind, shouldPosition } from "../platform/os";
 import { monitorBounds } from "./windowing";
 
 type Options = Record<string, unknown>;
@@ -24,6 +24,9 @@ const FLOATING: Options = {
   focus: false,
   focusable: false,
 };
+
+/** How long a hidden popover is kept, ready to open at once, before its window is closed. */
+const POPOVER_KEEP_MS = 5 * 60 * 1000;
 
 async function existing(label: string): Promise<WebviewWindow | null> {
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
@@ -70,8 +73,12 @@ async function destroy(label: string): Promise<void> {
  */
 export class WindowManager {
   private state = { island: false, widget: false, banner: false };
+  private islandOnTop: boolean | null = null;
   private busy: Promise<void> = Promise.resolve();
   private popoverHiddenAt = 0;
+  /** Where the popover was last asked to open, and when, so a popover that was still loading can be told again. */
+  private popoverRequest: { anchor: { x: number; y: number }; at: number } | null = null;
+  private popoverCloser: ReturnType<typeof setTimeout> | undefined;
   private covers: CoverManager;
 
   constructor(private readonly quit: () => void) {
@@ -79,6 +86,14 @@ export class WindowManager {
     if (isTauri) {
       void onEvent("popover-hidden", () => {
         this.popoverHiddenAt = Date.now();
+        // Windows: a popover left unused gives back its memory; it is made again on the next click.
+        if (!isWindows()) return;
+        clearTimeout(this.popoverCloser);
+        this.popoverCloser = setTimeout(() => void this.closeIdlePopover(), POPOVER_KEEP_MS);
+      });
+      void onEvent("popover-ready", () => {
+        const request = this.popoverRequest;
+        if (request && Date.now() - request.at < 5000) void publishEvent("popover-open", request.anchor);
       });
     }
   }
@@ -98,10 +113,23 @@ export class WindowManager {
     // When the island is showing, it opens with the alarm itself.
     const bannerWanted = ringing !== null && !islandWanted;
 
-    if (islandWanted && !this.state.island) {
-      await ensure("island", { ...FLOATING, url: "index.html?w=island", width: 224, height: 30, alwaysOnTop: true });
-    } else if (!islandWanted && this.state.island) {
+    // Windows: the island may be set not to float above other windows, since it can sit over a
+    // browser's tabs. An alarm still raises it, so it is never missed.
+    const islandOnTop = !isWindows() || settings.islandStaysOnTop || ringing !== null;
+    if (!isWindows()) {
+      // Mac and Linux, as before.
+      if (islandWanted && !this.state.island) {
+        await ensure("island", { ...FLOATING, url: "index.html?w=island", width: 224, height: 30, alwaysOnTop: true });
+      } else if (!islandWanted && this.state.island) {
+        await destroy("island");
+      }
+    } else if (islandWanted) {
+      const island = await ensure("island", { ...FLOATING, url: "index.html?w=island", ...(isWindows() ? islandWindowSize() : islandCollapsedSize()), alwaysOnTop: islandOnTop });
+      if (isWindows() && this.islandOnTop !== islandOnTop) await island.setAlwaysOnTop(islandOnTop).catch(() => {});
+      this.islandOnTop = islandOnTop;
+    } else if (this.state.island) {
       await destroy("island");
+      this.islandOnTop = null;
     }
     this.state.island = islandWanted;
 
@@ -161,6 +189,7 @@ export class WindowManager {
   /** Opens the popover at `anchor` (a tray click, in physical pixels), or closes it if it is open. */
   async togglePopover(anchor: { x: number; y: number }): Promise<void> {
     if (!isTauri) return;
+    clearTimeout(this.popoverCloser);
     const found = await existing("popover");
     // Clicking the tray icon takes focus from an open popover, which hides it; that same click
     // should close it, not open it again.
@@ -181,7 +210,13 @@ export class WindowManager {
       resizable: false,
       alwaysOnTop: true,
     });
+    if (isWindows()) this.popoverRequest = { anchor, at: Date.now() };
     await publishEvent("popover-open", anchor);
+  }
+
+  private async closeIdlePopover(): Promise<void> {
+    const found = await existing("popover");
+    if (found && !(await found.isVisible().catch(() => true))) await found.close().catch(() => {});
   }
 }
 

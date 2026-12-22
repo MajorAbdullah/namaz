@@ -6,8 +6,10 @@ import { PrayerCard } from "../views/Card";
 import { TakeoverContent } from "../views/Cover";
 import { FixedContext, scheduleFor, useCardContent } from "../views/hooks";
 import { IslandContent, islandSize } from "../views/Island";
+import { clockHands } from "../views/analogClock";
+import { setIslandShape } from "../platform/os";
 import { PopoverContent } from "../views/Popover";
-import { SettingsContent } from "../views/Settings";
+import { SettingsContent, type SettingsTab } from "../views/Settings";
 import { DUMP_DAY, DUMP_ZONE, SCENES, type Scene, dumpSettings } from "./scenes";
 
 const silentPlatform: Platform = {
@@ -57,10 +59,11 @@ function View({ scene, snapshot, now }: { scene: Scene; snapshot: Snapshot; now:
     case "card":
       return <PrayerCard content={content} layout={view.layout} />;
     case "island": {
+      setIslandShape(view.shape ?? "capsule");
       const size = islandSize(view.expanded, content.headline.kind === "ringing");
       return (
         <div style={{ width: `${size.width}px`, height: `${size.height}px` }}>
-          <IslandContent content={content} expanded={view.expanded} />
+          <IslandContent content={content} expanded={view.expanded} clock={clockHands(now, DUMP_ZONE)} />
         </div>
       );
     }
@@ -105,24 +108,7 @@ function View({ scene, snapshot, now }: { scene: Scene; snapshot: Snapshot; now:
     case "settings":
       return (
         <div style={{ width: "580px", height: "720px" }}>
-          <SettingsContent
-            tab={view.tab}
-            onTab={() => {}}
-            snapshot={snapshot}
-            now={now}
-            format={format}
-            actions={{
-              patch: () => {},
-              pause: () => {},
-              resume: () => {},
-              testAlarm: () => {},
-              stopAlarm: () => {},
-              locate: () => {},
-              chooseSound: async () => null,
-              importedSoundName: async () => null,
-              launchAtLogin: { get: async () => true, set: async () => {} },
-            }}
-          />
+          <SettingsScene tab={view.tab} snapshot={snapshot} now={now} format={format} />
         </div>
       );
   }
@@ -170,5 +156,30 @@ export function DumpPage() {
         <View scene={scene} snapshot={state.snapshot} now={state.now} />
       </div>
     </FixedContext.Provider>
+  );
+}
+
+/** Settings as the dump shows them: changes apply here, so each option can be tried, and none is saved. */
+function SettingsScene({ tab, snapshot, now, format }: { tab: SettingsTab; snapshot: Snapshot; now: number; format: ClockFormat }) {
+  const [settings, setSettings] = useState(snapshot.settings);
+  return (
+    <SettingsContent
+      tab={tab}
+      onTab={() => {}}
+      snapshot={{ ...snapshot, settings }}
+      now={now}
+      format={format}
+      actions={{
+        patch: (changes) => setSettings((current) => ({ ...current, ...changes })),
+        pause: () => {},
+        resume: () => {},
+        testAlarm: () => {},
+        stopAlarm: () => {},
+        locate: () => {},
+        chooseSound: async () => null,
+        importedSoundName: async () => null,
+        launchAtLogin: { get: async () => true, set: async () => {} },
+      }}
+    />
   );
 }

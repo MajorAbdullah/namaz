@@ -8,6 +8,61 @@ export function isLinux(userAgent: string = typeof navigator === "undefined" ? "
   return userAgent.includes("Linux") && !userAgent.includes("Android");
 }
 
+/** True on Windows. The island is tuned for it separately: Mac and Linux keep the original behaviour. */
+export function isWindows(userAgent: string = typeof navigator === "undefined" ? "" : navigator.userAgent): boolean {
+  return userAgent.includes("Windows");
+}
+
+/** Where the user may drag the island to and have it stay: Linux and Windows, not Mac. */
+export function islandIsMovable(userAgent?: string): boolean {
+  return isLinux(userAgent) || isWindows(userAgent);
+}
+
+export type IslandShape = "capsule" | "circle" | "squircle" | "tall" | "clock";
+
+const SHAPE_SIZES: Record<IslandShape, { width: number; height: number }> = {
+  // As small as holds the widest name (Maghrib) beside the widest countdown (12:34:56), icon included, with a little to spare.
+  capsule: { width: 138, height: 24 },
+  circle: { width: 92, height: 92 },
+  squircle: { width: 92, height: 92 },
+  tall: { width: 72, height: 116 },
+  clock: { width: 100, height: 100 },
+};
+
+let shape: IslandShape = "capsule";
+
+/** Windows: the shape the user chose for the closed island, which the sizes below follow. */
+export function setIslandShape(next: IslandShape): void {
+  shape = next;
+}
+
+export function currentIslandShape(): IslandShape {
+  return shape;
+}
+
+/** The closed island: a small capsule (or smaller) on Windows, which has no notch to blend with, and the wide pill elsewhere. */
+export function islandCollapsedSize(userAgent?: string): { width: number; height: number } {
+  return isWindows(userAgent) ? SHAPE_SIZES[shape] : { width: 224, height: 30 };
+}
+
+/**
+ * Windows: the island's window is always this big, room for the island open, and never changes size.
+ * What is not the island lets clicks through, so it covers nothing it does not draw.
+ */
+export function islandWindowSize(): { width: number; height: number } {
+  return { width: 400, height: 200 };
+}
+
+/**
+ * How long the pointer must rest on the island before it opens, and how long it may be away before
+ * it closes again. On Windows the island hangs over the top of other apps' windows, where the
+ * pointer often passes on the way to a tab or a menu, so opening is not immediate and a brief slip
+ * off the edge does not close it. Elsewhere it opens and closes at once, as it always has.
+ */
+export function islandHoverDelays(userAgent?: string): { open: number; close: number } {
+  return isWindows(userAgent) ? { open: 600, close: 250 } : { open: 0, close: 0 };
+}
+
 /** The kind of desktop session the shell runs in, as `session_kind` in the Rust shell reads it. */
 export type SessionKind = "wayland" | "x11" | "other";
 

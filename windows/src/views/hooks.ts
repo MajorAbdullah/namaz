@@ -53,12 +53,13 @@ export function useSnapshot(): Snapshot | null {
 }
 
 /** The time the app acts on, redrawn every second. */
-export function useNow(snapshot: Snapshot | null): Instant {
+/** The time, redrawn each second; `paused` stops the redraws, for a window that is hidden. */
+export function useNow(snapshot: Snapshot | null, paused = false): Instant {
   const fixed = useContext(FixedContext);
   const offset = snapshot?.clockOffset ?? 0;
   const [now, setNow] = useState(() => Date.now() / 1000 + offset);
   useEffect(() => {
-    if (fixed) return;
+    if (fixed || paused) return;
     const update = () => setNow(Date.now() / 1000 + offset);
     update();
     // Start on a whole second so the countdown ticks in step with the clock.
@@ -71,7 +72,7 @@ export function useNow(snapshot: Snapshot | null): Instant {
       clearTimeout(start);
       if (interval) clearInterval(interval);
     };
-  }, [offset, fixed]);
+  }, [offset, fixed, paused]);
   return fixed ? fixed.now : now;
 }
 

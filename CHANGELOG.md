@@ -2,6 +2,63 @@
 
 What changed in each version of Namaz, newest first.
 
+## Unreleased
+
+Windows only. The Mac and Linux apps are unchanged.
+
+### New
+
+- **Move the island anywhere (Windows).** Drag it to any place on the screen and it stays there,
+  also after a restart. Double-click it, or choose **Move to the top centre** from its menu, to put
+  it back.
+- **Choose the island's shape (Windows).** Right-click the island, or go to Settings, General.
+  Besides the capsule there is a circle, a rounded square and a tall pill, which show the prayer's
+  icon, the time left and its name one above the other, and an analogue clock with the time left
+  in front of it.
+- **A right-click menu on the island (Windows).** Change its shape, keep it above other windows or
+  not, move it back to the top centre, open Settings, or close it.
+- **Let clicks pass through (Windows).** With **Let clicks pass through the island while it is
+  closed** on, the closed island never gets in the way of a browser tab or a button under it. Rest
+  the pointer on it to open it.
+- **Keep the island above other windows, or not (Windows).** An alarm or a warning still brings it
+  to the front.
+- **A notification at each warning step (Windows).** As a prayer's time runs out, a notification
+  is also posted, and it stays in the notification panel. Turn it off in Settings, Running Out.
+- **Time left in the tray tooltip (Windows).** It now reads, for example, "Maghrib 6:16 PM · in
+  1h 19m".
+
+### Improved
+
+- **The island opens when the pointer rests on it (Windows),** not as soon as the pointer crosses
+  it on the way to a tab or a menu, and it never opens while you drag it.
+- **It stays on the screen (Windows).** Neither the island nor the card can be dragged off the
+  screen: the drag stops at the edge, without shaking, and the taskbar is kept clear. Near an
+  edge or a corner the island opens towards the room there is, and closes back onto the spot it
+  opened from.
+- **A smaller island (Windows).** Windows has no notch to fit around, so the closed island is a
+  small capsule, just big enough for the icon, the prayer's name and the countdown, which are
+  never cut short.
+- **Easier to read when open (Windows).** The prayer and its countdown are shown as large as on the
+  card, and the margins are even all round.
+- **NOW in the strip of times (Windows).** On the card and the open island, the current prayer's
+  tile says NOW.
+- **Tidier Settings (Windows).** Only the options for the widget you use are shown.
+- **Lighter at rest (Windows).** While the pointer is away from the island, the island stops
+  watching for it, and the tray's window rests while hidden and closes after five minutes unused.
+  At rest Namaz uses slightly less of the processor than 1.4.1, with the same memory.
+
+### Fixed
+
+- **No flicker (Windows).** The island no longer disappears for a moment when you point at it, and
+  opening and closing no longer stutter.
+- **No jumping back (Windows).** The island no longer jumps back to the top after you move it, and
+  is no longer moved by being minimized.
+- **A warning can no longer leave the island open (Windows).** If you pressed Prayed while a
+  warning had briefly opened the island, it could stay open for good.
+- **The tray icon always appears (Windows).** The app was not allowed to read its own icon, so the
+  tray icon could fail to appear. Linux may need the same permission
+  (`core:app:allow-default-window-icon`); it is left unchanged there.
+
 ## 1.4.1 (5 December 2026)
 
 - **The screen cover stays up (Mac).** The cover could disappear, for example when the app was

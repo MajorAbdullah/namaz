@@ -104,3 +104,17 @@ describe("where the popover opens from the tray menu", () => {
     expect(await topRightAnchor()).toEqual({ x: 0, y: 0 });
   });
 });
+
+
+describe("the Windows tooltip's time left", () => {
+  it("adds how long is left to the next prayer and its time", async () => {
+    const { withTimeLeft } = await import("../shell/tray");
+    expect(withTimeLeft("Maghrib 6:16 PM", "1h 19m")).toBe("Maghrib 6:16 PM · in 1h 19m");
+  });
+
+  it("leaves the text alone when there is nothing to add or nothing to add it to", async () => {
+    const { withTimeLeft } = await import("../shell/tray");
+    expect(withTimeLeft("Maghrib 6:16 PM", null)).toBe("Maghrib 6:16 PM");
+    expect(withTimeLeft("", "5m")).toBe("");
+  });
+});

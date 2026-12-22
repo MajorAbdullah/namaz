@@ -71,3 +71,46 @@ describe("diagnostics", () => {
     expect(diagnostics).toMatchObject({ mutesSound: true, timeZone: "Asia/Karachi", isActive: true });
   });
 });
+
+describe("island on Windows", () => {
+  const windowsUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+  const macUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+  const linuxUA = "Mozilla/5.0 (X11; Linux x86_64)";
+
+  it("waits for the pointer to rest before opening, only on Windows", async () => {
+    const { islandHoverDelays } = await import("../platform/os");
+    expect(islandHoverDelays(windowsUA).open).toBeGreaterThanOrEqual(300);
+    expect(islandHoverDelays(windowsUA).close).toBeGreaterThan(0);
+    expect(islandHoverDelays(macUA)).toEqual({ open: 0, close: 0 });
+    expect(islandHoverDelays(linuxUA)).toEqual({ open: 0, close: 0 });
+  });
+
+  it("lets the island be moved on Windows and Linux but not on a Mac", async () => {
+    const { islandIsMovable } = await import("../platform/os");
+    expect(islandIsMovable(windowsUA)).toBe(true);
+    expect(islandIsMovable(linuxUA)).toBe(true);
+    expect(islandIsMovable(macUA)).toBe(false);
+  });
+
+  // The tray icon is made from the app's own icon; without this the engine stops before it starts.
+  it("grants the Windows window permissions it needs", () => {
+    const capability = JSON.parse(read("src-tauri/capabilities/windows.json"));
+    expect(capability.platforms).toEqual(["windows"]);
+    expect(capability.permissions).toEqual(
+      expect.arrayContaining(["core:app:allow-default-window-icon", "core:window:allow-start-dragging", "core:window:allow-set-ignore-cursor-events", "core:window:allow-cursor-position"]),
+    );
+  });
+});
+
+describe("the Windows island's window", () => {
+  it("is big enough for the island open, ringing too, whatever the scale", async () => {
+    const { islandWindowSize } = await import("../platform/os");
+    const { islandSize } = await import("../views/Island");
+    const win = islandWindowSize();
+    const ringing = islandSize(true, true);
+    expect(win.width).toBeGreaterThanOrEqual(ringing.width);
+    // The user agent of the test run is not Windows, so the extra Windows height is not counted here.
+    expect(win.height).toBeGreaterThanOrEqual(30 + 158); // ringing
+    expect(win.height).toBeGreaterThanOrEqual(44 + 148); // open, with the headline
+  });
+});

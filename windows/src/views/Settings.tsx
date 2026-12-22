@@ -6,6 +6,7 @@ import {
   type ClockFormat,
   type MenuBarStyle,
   type Snapshot,
+  type IslandShape,
   type WidgetLayout,
   currentPlace,
 } from "../app";
@@ -33,7 +34,8 @@ import {
   prayerTimes,
 } from "../core";
 import { TONES } from "../platform/audio";
-import { isLinux } from "../platform/os";
+import { isLinux, isWindows } from "../platform/os";
+import { SHAPES } from "../shell/islandMenu";
 import { PauseAlertsMenu } from "./Popover";
 
 export type SettingsTab = "general" | "alarms" | "runningOut" | "calculation";
@@ -168,7 +170,14 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
         )}
       </Section>
 
-      <Section title="Tray and Widget">
+      <Section
+        title="Tray and Widget"
+        footer={
+          isWindows() && settings.showsWidget && settings.widgetLayout === "island"
+            ? "Drag the island anywhere to move it, and double-click it to put it back at the top. It opens once the pointer rests on it. Right-click it to change its shape, keep it above other windows or close it. With clicks passing through, rest the pointer on it to open it, then drag it by its open card."
+            : undefined
+        }
+      >
         <Field label="Tray tooltip shows">
           <select value={settings.menuBarStyle} onChange={(event) => actions.patch({ menuBarStyle: event.currentTarget.value as MenuBarStyle })}>
             <option value="nextPrayer">Next prayer and its time</option>
@@ -188,12 +197,42 @@ function GeneralTab({ settings, actions, format }: { settings: AppSettings; acti
             <option value="list">List card on the desktop</option>
           </select>
         </Field>
-        <Toggle
-          label="Keep the card above other windows"
-          checked={settings.widgetFloatsOnTop}
-          disabled={!settings.showsWidget || settings.widgetLayout === "island"}
-          onChange={(on) => actions.patch({ widgetFloatsOnTop: on })}
-        />
+        {/* Only the options for the widget that is showing: the card's for a card, the island's for the island. */}
+        {!isWindows() && (
+          <Toggle
+            label="Keep the card above other windows"
+            checked={settings.widgetFloatsOnTop}
+            disabled={!settings.showsWidget || settings.widgetLayout === "island"}
+            onChange={(on) => actions.patch({ widgetFloatsOnTop: on })}
+          />
+        )}
+        {isWindows() && settings.showsWidget && settings.widgetLayout !== "island" && (
+          <Toggle label="Keep the card above other windows" checked={settings.widgetFloatsOnTop} onChange={(on) => actions.patch({ widgetFloatsOnTop: on })} />
+        )}
+        {isWindows() && settings.showsWidget && settings.widgetLayout === "island" && (
+          <>
+            <Field label="Closed island">
+              <select
+                value={settings.islandShape}
+                onChange={(event) => actions.patch({ islandShape: event.currentTarget.value as IslandShape })}
+              >
+                {SHAPES.map((shape) => (
+                  <option value={shape.id}>{shape.label}</option>
+                ))}
+              </select>
+            </Field>
+            <Toggle
+              label="Keep the island above other windows"
+              checked={settings.islandStaysOnTop}
+              onChange={(on) => actions.patch({ islandStaysOnTop: on })}
+            />
+            <Toggle
+              label="Let clicks pass through the island while it is closed"
+              checked={settings.islandClickThrough}
+              onChange={(on) => actions.patch({ islandClickThrough: on })}
+            />
+          </>
+        )}
       </Section>
 
       <Section title="Dates and Times">
@@ -334,6 +373,14 @@ function RunningOutTab({ settings, snapshot, now, format, actions }: { settings:
         footer="From 20 minutes before a prayer's time ends, the island and card change colour and pulse until you mark it as prayed. Asr counts down to 20 minutes before Maghrib, after which delaying it is disliked."
       >
         <Toggle label="Alert me when a prayer's time is running out" checked={settings.endOfTimeAlerts} onChange={(on) => actions.patch({ endOfTimeAlerts: on })} />
+        {isWindows() && (
+          <Toggle
+            label="Also post a notification at each step"
+            checked={settings.warningToasts}
+            disabled={!settings.endOfTimeAlerts}
+            onChange={(on) => actions.patch({ warningToasts: on })}
+          />
+        )}
       </Section>
       <Section
         footer="Every screen is covered until you press and hold Prayed, or the prayer's time ends. For Asr it comes 30 minutes before Maghrib and stays until Maghrib. There is no snooze. If you ever need the screen back at once, Ctrl+Alt+Q quits Namaz."
